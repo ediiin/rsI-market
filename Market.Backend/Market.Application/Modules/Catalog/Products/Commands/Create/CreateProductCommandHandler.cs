@@ -7,7 +7,7 @@ public class CreateProductCommandHandler(IAppDbContext ctx)
     {
         // Input format (required name, lengths, price, stock) is checked by CreateProductCommandValidator.
         // Rules that need the database are checked here (see ValidationBehavior):
-        // missing category → 404, disabled category → 409, duplicate name → 409.
+        // missing category → 404, disabled category → 409, duplicate name or SKU → 409.
         var productCategory = await ctx.ProductCategories
             .Where(x => x.Id == request.CategoryId)
             .FirstOrDefaultAsync(ct);
@@ -32,6 +32,13 @@ public class CreateProductCommandHandler(IAppDbContext ctx)
             throw new MarketConflictException("Proizvod sa ovim nazivom već postoji.");
         }
 
+        var sku = request.Sku.Trim();
+        var normalizedSku = sku.ToLower();
+        if (await ctx.Products.AnyAsync(p => p.Sku.ToLower() == normalizedSku, ct))
+        {
+            throw new MarketConflictException("Proizvod sa ovom šifrom (SKU) već postoji.");
+        }
+
         var product = new ProductEntity
         {
             Name = name,
@@ -39,7 +46,13 @@ public class CreateProductCommandHandler(IAppDbContext ctx)
             Price = request.Price,
             StockQuantity = request.StockQuantity,
             CategoryId = request.CategoryId,
-            IsEnabled = request.IsEnabled
+            IsEnabled = request.IsEnabled,
+            Brand = request.Brand?.Trim(),
+            Sku = sku,
+            Condition = request.Condition,
+            ConditionGrade = request.ConditionGrade,
+            Platform = request.Platform,
+            WarrantyMonths = request.WarrantyMonths
         };
 
         ctx.Products.Add(product);

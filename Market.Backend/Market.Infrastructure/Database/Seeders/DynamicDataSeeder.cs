@@ -259,40 +259,56 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Lenovo ThinkPad X1 Carbon Gen 11",
+                    Brand = "Lenovo",
+                    Sku = "SKU-0001",
+                    WarrantyMonths = 24,
                     Description = "14\" FHD+ IPS, Intel i7-1365U, 16GB RAM, 512GB SSD, Windows 11 Pro",
                     Price = 2899.00m,
                     StockQuantity = 15,
                     CategoryId = racunariCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-20)
                 },
                 new ProductEntity
                 {
                     Name = "Dell XPS 15 9530",
+                    Brand = "Dell",
+                    Sku = "SKU-0002",
+                    WarrantyMonths = 24,
                     Description = "15.6\" 4K OLED Touch, Intel i9-13900H, 32GB RAM, 1TB SSD, RTX 4070",
                     Price = 3499.00m,
                     StockQuantity = 8,
                     CategoryId = racunariCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-18)
                 },
                 new ProductEntity
                 {
                     Name = "HP Pavilion Gaming Desktop",
+                    Brand = "HP",
+                    Sku = "SKU-0003",
+                    WarrantyMonths = 24,
                     Description = "AMD Ryzen 7 5700G, 16GB RAM, 512GB SSD, RTX 3060 Ti, Windows 11",
                     Price = 1899.00m,
                     StockQuantity = 12,
                     CategoryId = racunariCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-15)
                 },
                 new ProductEntity
                 {
                     Name = "ASUS ROG Zephyrus G14",
+                    Brand = "ASUS",
+                    Sku = "SKU-0004",
+                    WarrantyMonths = 24,
                     Description = "14\" QHD 165Hz, AMD Ryzen 9 7940HS, 32GB RAM, 1TB SSD, RTX 4060",
                     Price = 2699.00m,
                     StockQuantity = 6,
                     CategoryId = racunariCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-12)
                 }
@@ -307,6 +323,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Samsung Galaxy S24 Ultra",
+                    Brand = "Samsung",
+                    Sku = "SKU-0005",
+                    WarrantyMonths = 24,
                     Description = "6.8\" AMOLED 2X, 12GB RAM, 512GB, Snapdragon 8 Gen 3, S Pen",
                     Price = 1699.00m,
                     StockQuantity = 25,
@@ -317,6 +336,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Apple iPhone 15 Pro Max",
+                    Brand = "Apple",
+                    Sku = "SKU-0006",
+                    WarrantyMonths = 24,
                     Description = "6.7\" Super Retina XDR, A17 Pro, 256GB, Titanium Design",
                     Price = 1899.00m,
                     StockQuantity = 18,
@@ -327,6 +349,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Google Pixel 8 Pro",
+                    Brand = "Google",
+                    Sku = "SKU-0007",
+                    WarrantyMonths = 24,
                     Description = "6.7\" LTPO OLED, Google Tensor G3, 12GB RAM, 256GB",
                     Price = 1299.00m,
                     StockQuantity = 20,
@@ -337,6 +362,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Xiaomi 14 Pro",
+                    Brand = "Xiaomi",
+                    Sku = "SKU-0008",
+                    WarrantyMonths = 24,
                     Description = "6.73\" AMOLED, Snapdragon 8 Gen 3, 12GB RAM, 512GB, Leica Camera",
                     Price = 1099.00m,
                     StockQuantity = 30,
@@ -355,6 +383,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Logitech MX Master 3S",
+                    Brand = "Logitech",
+                    Sku = "SKU-0009",
+                    WarrantyMonths = 24,
                     Description = "Wireless Performance Mouse, 8K DPI, USB-C, Bluetooth",
                     Price = 149.00m,
                     StockQuantity = 50,
@@ -365,6 +396,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Keychron K8 Pro Mechanical Keyboard",
+                    Brand = "Keychron",
+                    Sku = "SKU-0010",
+                    WarrantyMonths = 24,
                     Description = "Wireless TKL, Hot-swappable, RGB Backlight, Gateron Switch",
                     Price = 189.00m,
                     StockQuantity = 35,
@@ -375,6 +409,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Dell UltraSharp U2723DE",
+                    Brand = "Dell",
+                    Sku = "SKU-0011",
+                    WarrantyMonths = 24,
                     Description = "27\" QHD IPS Monitor, USB-C Hub, 90W Power Delivery",
                     Price = 749.00m,
                     StockQuantity = 22,
@@ -385,6 +422,9 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "Blue Yeti USB Microphone",
+                    Brand = "Blue",
+                    Sku = "SKU-0012",
+                    WarrantyMonths = 24,
                     Description = "Professional USB Condenser Microphone, Multiple Patterns",
                     Price = 169.00m,
                     StockQuantity = 40,
@@ -403,43 +443,99 @@ public static class DynamicDataSeeder
                 new ProductEntity
                 {
                     Name = "AMD Ryzen 9 7950X",
+                    Brand = "AMD",
+                    Sku = "SKU-0013",
+                    WarrantyMonths = 24,
                     Description = "16-Core, 32-Thread Desktop Processor, 5.7 GHz Max Boost",
                     Price = 899.00m,
                     StockQuantity = 15,
                     CategoryId = komponenteCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-2)
                 },
                 new ProductEntity
                 {
                     Name = "NVIDIA GeForce RTX 4080",
+                    Brand = "NVIDIA",
+                    Sku = "SKU-0014",
+                    WarrantyMonths = 24,
                     Description = "16GB GDDR6X, Ray Tracing, DLSS 3, Ada Lovelace Architecture",
                     Price = 1899.00m,
                     StockQuantity = 10,
                     CategoryId = komponenteCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-1)
                 },
                 new ProductEntity
                 {
                     Name = "Corsair Vengeance DDR5 32GB",
+                    Brand = "Corsair",
+                    Sku = "SKU-0015",
+                    WarrantyMonths = 24,
                     Description = "2x16GB DDR5-6000 CL30, Intel XMP 3.0, AMD EXPO",
                     Price = 249.00m,
                     StockQuantity = 45,
                     CategoryId = komponenteCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow
                 },
                 new ProductEntity
                 {
                     Name = "Samsung 990 PRO NVMe SSD 2TB",
+                    Brand = "Samsung",
+                    Sku = "SKU-0016",
+                    WarrantyMonths = 24,
                     Description = "PCIe 4.0, 7450/6900 MB/s Read/Write, V-NAND Technology",
                     Price = 299.00m,
                     StockQuantity = 38,
                     CategoryId = komponenteCat.Id,
+                    Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow
                 }
+            });
+        }
+
+                // Used products (e.g. bought back from customers)
+        if (mobilniCat != null)
+        {
+            products.Add(new ProductEntity
+            {
+                Name = "Apple iPhone 13 128GB (polovan)",
+                Description = "6.1\" Super Retina XDR, A15 Bionic, baterija 86%, sitne ogrebotine na okviru",
+                Brand = "Apple",
+                Sku = "SKU-U-0001",
+                Condition = ProductCondition.Used,
+                ConditionGrade = 4,
+                WarrantyMonths = 6,
+                Price = 649.00m,
+                StockQuantity = 1,
+                CategoryId = mobilniCat.Id,
+                IsEnabled = true,
+                CreatedAtUtc = DateTime.UtcNow.AddDays(-1)
+            });
+        }
+
+        if (komponenteCat != null)
+        {
+            products.Add(new ProductEntity
+            {
+                Name = "NVIDIA GeForce RTX 3070 (polovna)",
+                Description = "8GB GDDR6, korištena za gaming, bez originalne kutije",
+                Brand = "NVIDIA",
+                Sku = "SKU-U-0002",
+                Condition = ProductCondition.Used,
+                ConditionGrade = 3,
+                Platform = ProductPlatform.PC,
+                WarrantyMonths = 3,
+                Price = 450.00m,
+                StockQuantity = 1,
+                CategoryId = komponenteCat.Id,
+                IsEnabled = true,
+                CreatedAtUtc = DateTime.UtcNow
             });
         }
 

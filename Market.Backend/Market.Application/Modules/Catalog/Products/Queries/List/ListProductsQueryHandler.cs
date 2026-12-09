@@ -26,6 +26,16 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
             q = q.Where(x => x.CategoryId == request.CategoryId);
         }
 
+        if (request.Condition is not null)
+        {
+            q = q.Where(x => x.Condition == request.Condition);
+        }
+
+        if (request.Platform is not null)
+        {
+            q = q.Where(x => x.Platform == request.Platform);
+        }
+
         // ThenBy(Id) makes the order stable (Name is not unique), so paging never skips or repeats rows.
         var projectedQuery = q.OrderBy(x => x.Name)
             .ThenBy(x => x.Id)
@@ -38,7 +48,13 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 Price = x.Price,
                 StockQuantity = x.StockQuantity,
                 CategoryName = x.Category!.Name,
-                ImageUrl = x.ImageUrl
+                ImageUrl = x.ImageUrl,
+                Brand = x.Brand,
+                Sku = x.Sku,
+                Condition = x.Condition,
+                ConditionGrade = x.ConditionGrade,
+                Platform = x.Platform,
+                WarrantyMonths = x.WarrantyMonths
             });
 
         return await PageResult<ListProductsQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);

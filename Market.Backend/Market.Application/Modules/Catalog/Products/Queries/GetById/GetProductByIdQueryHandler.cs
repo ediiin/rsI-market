@@ -26,7 +26,13 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                 StockQuantity = x.StockQuantity,
                 CategoryName = x.Category!.Name,
                 CategoryId = x.CategoryId,
-                ImageUrl = x.ImageUrl
+                ImageUrl = x.ImageUrl,
+                Brand = x.Brand,
+                Sku = x.Sku,
+                Condition = x.Condition,
+                ConditionGrade = x.ConditionGrade,
+                Platform = x.Platform,
+                WarrantyMonths = x.WarrantyMonths
             })
             .FirstOrDefaultAsync(cancellationToken);
 
