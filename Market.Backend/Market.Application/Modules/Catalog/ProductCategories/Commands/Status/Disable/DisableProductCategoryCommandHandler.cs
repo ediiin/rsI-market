@@ -25,6 +25,17 @@ public sealed class DisableProductCategoryCommandHandler(IAppDbContext ctx)
                 $"Kategorija {cat.Name} se ne može onemogućiti jer sadrži aktivne proizvode.");
         }
 
+        // Business rule: cannot disable a main category while one of its subcategories is still enabled,
+        // otherwise the subcategory and its products would stay visible under a switched-off main category.
+        var hasActiveSubcategories = await ctx.ProductCategories
+            .AnyAsync(x => x.ParentCategoryId == cat.Id && x.IsEnabled, ct);
+
+        if (hasActiveSubcategories)
+        {
+            throw new MarketBusinessRuleException("category.disable.blocked.activeSubcategories",
+                $"Kategorija {cat.Name} se ne može onemogućiti jer ima aktivne podkategorije.");
+        }
+
         cat.IsEnabled = false;
 
         await ctx.SaveChangesAsync(ct);

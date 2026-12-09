@@ -18,6 +18,20 @@ public class ProductCategoryEntity : BaseEntity
     public bool IsEnabled { get; set; }
 
     /// <summary>
+    /// Parent category; null = main (top-level) category. (optional)
+    /// Only two levels exist: a main category and its subcategories (e.g. "PC komponente" → "RAM").
+    /// A subcategory can never have its own subcategories.
+    /// </summary>
+    public int? ParentCategoryId { get; set; }
+    public ProductCategoryEntity? ParentCategory { get; set; }
+
+    /// <summary>
+    /// Subcategories of this category (read-only, same idea as <see cref="Products"/>):
+    /// a subcategory is attached by setting its <see cref="ParentCategoryId"/>.
+    /// </summary>
+    public IReadOnlyCollection<ProductCategoryEntity> Subcategories { get; private set; } = new List<ProductCategoryEntity>();
+
+    /// <summary>
     /// Lista proizvoda koji pripadaju ovoj kategoriji.
     ///
     /// **Napomena za studente:**

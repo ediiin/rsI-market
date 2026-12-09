@@ -10,7 +10,9 @@ public class GetProductCategoryByIdQueryHandler(IAppDbContext context) : IReques
             {
                 Id = x.Id,
                 Name = x.Name,
-                IsEnabled = x.IsEnabled
+                IsEnabled = x.IsEnabled,
+                ParentCategoryId = x.ParentCategoryId,
+                ParentCategoryName = x.ParentCategory == null ? null : x.ParentCategory.Name
             })
             .FirstOrDefaultAsync(cancellationToken);
 

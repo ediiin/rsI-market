@@ -5,7 +5,7 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
     /// <summary>Search by product name (contains, case-insensitive). (optional)</summary>
     public string? Search { get; init; }
 
-    /// <summary>Only products of this category. (optional)</summary>
+    /// <summary>Only products of this category; for a main category also those of its subcategories. (optional)</summary>
     public int? CategoryId { get; init; }
 
     /// <summary>Only new or only used products. (optional)</summary>
