@@ -5,7 +5,8 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
 {
     public async Task<Unit> Handle(UpdateProductCommand request, CancellationToken ct)
     {
-        // Input format (required name, lengths, price, stock) is checked by UpdateProductCommandValidator.
+        // Input format (required name, lengths, price) is checked by UpdateProductCommandValidator.
+        // Stock is not changed here: it changes only through stock movements (POST /Products/{id}/stock-movements).
         // Rules that need the database are checked here (see ValidationBehavior):
         // missing product → 404, duplicate name or SKU → 409, missing category → 404, disabled category → 409.
         var entity = await ctx.Products
@@ -45,7 +46,6 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
         entity.Name = name;
         entity.Description = request.Description?.Trim();
         entity.Price = request.Price;
-        entity.StockQuantity = request.StockQuantity;
         entity.CategoryId = request.CategoryId;
         entity.IsEnabled = request.IsEnabled;
         entity.Brand = request.Brand?.Trim();

@@ -1,4 +1,4 @@
-using Market.Application.Modules.Catalog.Products.Queries.List;
+﻿using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Catalog.Products.Queries.GetById;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
 using Market.Application.Modules.Catalog.Products.Commands.Create;
@@ -6,6 +6,8 @@ using Market.Application.Modules.Catalog.Products.Commands.Delete;
 using Market.Application.Modules.Catalog.Products.Commands.Image.Delete;
 using Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
 using Market.Application.Modules.Catalog.Products.Commands.Update;
+using Market.Application.Modules.Catalog.StockMovements.Commands.Create;
+using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Shared.Constants;
 
 namespace Market.API.Controllers;
@@ -102,6 +104,32 @@ public class ProductsController(ISender sender) : ControllerBase
     {
         await sender.Send(new DeleteProductImageCommand { Id = id }, ct);
         // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Stock history of the product, newest first (staff only).
+    /// </summary>
+    [HttpGet("{id:int}/stock-movements")]
+    [Authorize(Policy = PolicyNames.Employee)]
+    public async Task<PageResult<ListStockMovementsQueryDto>> ListStockMovements(int id, [FromQuery] ListStockMovementsQuery query, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        query.ProductId = id;
+        return await sender.Send(query, ct);
+    }
+
+    /// <summary>
+    /// Manual stock change: restock or correction (staff only). Returns 201 with the movement id.
+    /// </summary>
+    [HttpPost("{id:int}/stock-movements")]
+    [Authorize(Policy = PolicyNames.Employee)]
+    public async Task<ActionResult<int>> CreateStockMovement(int id, CreateStockMovementCommand command, CancellationToken ct)
+    {
+        command.ProductId = id;
+        int movementId = await sender.Send(command, ct);
+
+        // A single movement has no GET endpoint, so Location points to the product's stock history.
+        return CreatedAtAction(nameof(ListStockMovements), new { id }, new { id = movementId });
     }
 
     private static async Task<byte[]> ReadAllBytesAsync(IFormFile file, CancellationToken ct)

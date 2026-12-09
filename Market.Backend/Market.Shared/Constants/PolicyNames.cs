@@ -10,4 +10,9 @@ public static class PolicyNames
     /// Only users whose access token contains the claim <c>is_admin = "true"</c>.
     /// </summary>
     public const string Admin = "Admin";
+
+    /// <summary>
+    /// Shop staff: users whose access token contains <c>is_admin = "true"</c> or <c>is_employee = "true"</c>.
+    /// </summary>
+    public const string Employee = "Employee";
 }

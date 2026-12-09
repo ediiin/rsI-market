@@ -18,9 +18,6 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
         RuleFor(x => x.Price)
             .GreaterThanOrEqualTo(0).WithMessage("Cijena ne može biti negativna.");
 
-        RuleFor(x => x.StockQuantity)
-            .GreaterThanOrEqualTo(0).WithMessage("Količina na stanju ne može biti negativna.");
-
         RuleFor(x => x.CategoryId)
             .GreaterThan(0).WithMessage("Kategorija je obavezna.");
 
