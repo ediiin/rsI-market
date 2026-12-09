@@ -540,6 +540,20 @@ public static class DynamicDataSeeder
         }
 
         context.Products.AddRange(products);
+
+        // Starting stock of every seeded product is its first stock movement (same as creating a product).
+        foreach (var product in products.Where(p => p.StockQuantity > 0))
+        {
+            context.StockMovements.Add(new StockMovementEntity
+            {
+                Product = product,
+                Type = StockMovementType.Initial,
+                Quantity = product.StockQuantity,
+                StockAfter = product.StockQuantity,
+                CreatedAtUtc = product.CreatedAtUtc
+            });
+        }
+
         await context.SaveChangesAsync();
 
         Console.WriteLine($"✅ Dynamic seed: {products.Count} products added.");

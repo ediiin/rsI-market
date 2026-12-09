@@ -1,6 +1,6 @@
 ﻿namespace Market.Application.Modules.Catalog.Products.Commands.Create;
 
-public class CreateProductCommandHandler(IAppDbContext ctx)
+public class CreateProductCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser)
     : IRequestHandler<CreateProductCommand, int>
 {
     public async Task<int> Handle(CreateProductCommand request, CancellationToken ct)
@@ -56,6 +56,21 @@ public class CreateProductCommandHandler(IAppDbContext ctx)
         };
 
         ctx.Products.Add(product);
+
+        // Starting stock is recorded as the first movement of the stock ledger.
+        // Set through the navigation, so the product and the movement are saved together.
+        if (request.StockQuantity > 0)
+        {
+            ctx.StockMovements.Add(new StockMovementEntity
+            {
+                Product = product,
+                Type = StockMovementType.Initial,
+                Quantity = request.StockQuantity,
+                StockAfter = request.StockQuantity,
+                CreatedByUserId = currentUser.UserId
+            });
+        }
+
         await ctx.SaveChangesAsync(ct);
 
         return product.Id;

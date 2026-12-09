@@ -9,6 +9,7 @@ public interface IAppDbContext
     DbSet<ProductEntity> Products { get; }
     DbSet<ProductCategoryEntity> ProductCategories { get; }
     DbSet<PromotionEntity> Promotions { get; }
+    DbSet<StockMovementEntity> StockMovements { get; }
     DbSet<MarketUserEntity> Users { get; }
     DbSet<RefreshTokenEntity> RefreshTokens { get; }
     DbSet<PasswordResetTokenEntity> PasswordResetTokens { get; }
