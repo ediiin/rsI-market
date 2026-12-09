@@ -16,6 +16,14 @@ public sealed class ListProductCategoriesQueryHandler(IAppDbContext ctx)
         if (request.OnlyEnabled is not null)
             q = q.Where(x => x.IsEnabled == request.OnlyEnabled);
 
+        // Only main categories (e.g. the first level of the shop menu).
+        if (request.OnlyRoot == true)
+            q = q.Where(x => x.ParentCategoryId == null);
+
+        // Only subcategories of one main category.
+        if (request.ParentCategoryId is not null)
+            q = q.Where(x => x.ParentCategoryId == request.ParentCategoryId);
+
         // ThenBy(Id) makes the order stable (Name is not unique), so paging never skips or repeats rows.
         var projectedQuery = q.OrderBy(x => x.Name)
             .ThenBy(x => x.Id)
@@ -23,7 +31,9 @@ public sealed class ListProductCategoriesQueryHandler(IAppDbContext ctx)
             {
                 Id = x.Id,
                 Name = x.Name,
-                IsEnabled = x.IsEnabled
+                IsEnabled = x.IsEnabled,
+                ParentCategoryId = x.ParentCategoryId,
+                ParentCategoryName = x.ParentCategory == null ? null : x.ParentCategory.Name
             });
 
         return await PageResult<ListProductCategoriesQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);

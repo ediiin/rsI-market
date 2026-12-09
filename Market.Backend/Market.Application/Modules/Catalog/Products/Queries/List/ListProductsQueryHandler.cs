@@ -23,7 +23,9 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
 
         if (request.CategoryId is not null)
         {
-            q = q.Where(x => x.CategoryId == request.CategoryId);
+            // A main category also shows the products of its subcategories
+            // ("PC komponente" lists RAM, graphics cards and SSDs together).
+            q = q.Where(x => x.CategoryId == request.CategoryId || x.Category!.ParentCategoryId == request.CategoryId);
         }
 
         if (request.Condition is not null)

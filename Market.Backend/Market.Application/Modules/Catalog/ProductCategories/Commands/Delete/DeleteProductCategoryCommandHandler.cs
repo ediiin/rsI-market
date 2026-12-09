@@ -25,6 +25,16 @@ public class DeleteProductCategoryCommandHandler(IAppDbContext context, IAppCurr
                 $"Kategorija {category.Name} se ne može obrisati jer sadrži proizvode. " +
                 "Premjestite proizvode u drugu kategoriju ili onemogućite kategoriju.");
 
+        // Rule: a category with subcategories cannot be deleted, otherwise "RAM" would point to a deleted parent.
+        // Same reason as above: the FK (Restrict) does not see soft delete, so the rule is checked here.
+        var hasSubcategories = await context.ProductCategories
+            .AnyAsync(x => x.ParentCategoryId == category.Id, cancellationToken);
+
+        if (hasSubcategories)
+            throw new MarketConflictException(
+                $"Kategorija {category.Name} se ne može obrisati jer ima podkategorije. " +
+                "Prvo obrišite podkategorije ili ih premjestite u drugu kategoriju.");
+
         context.ProductCategories.Remove(category);
         await context.SaveChangesAsync(cancellationToken);
 

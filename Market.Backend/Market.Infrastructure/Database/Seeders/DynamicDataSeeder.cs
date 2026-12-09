@@ -74,6 +74,25 @@ public static class DynamicDataSeeder
                 }
             );
             await context.SaveChangesAsync();
+
+            // Subcategories (second level): ParentCategoryId points to a main category saved above.
+            var komponente = await context.ProductCategories.FirstAsync(c => c.Name == "Komponente");
+            var periferija = await context.ProductCategories.FirstAsync(c => c.Name == "Periferija");
+            var namjestaj = new ProductCategoryEntity { Name = "Gaming namještaj", IsEnabled = true, CreatedAtUtc = DateTime.UtcNow };
+            context.ProductCategories.Add(namjestaj);
+            await context.SaveChangesAsync();
+
+            context.ProductCategories.AddRange(
+                new ProductCategoryEntity { Name = "Procesori", ParentCategoryId = komponente.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "Grafičke kartice", ParentCategoryId = komponente.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "RAM", ParentCategoryId = komponente.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "SSD", ParentCategoryId = komponente.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "Miševi", ParentCategoryId = periferija.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "Tastature", ParentCategoryId = periferija.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "Monitori", ParentCategoryId = periferija.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow },
+                new ProductCategoryEntity { Name = "Gaming stolice", ParentCategoryId = namjestaj.Id, IsEnabled = true, CreatedAtUtc = DateTime.UtcNow }
+            );
+            await context.SaveChangesAsync();
             Console.WriteLine("✅ Dynamic seed: product categories added.");
         }
     }
@@ -249,6 +268,15 @@ public static class DynamicDataSeeder
         var periferijaCat = categories.FirstOrDefault(c => c.Name.Contains("Periferija"));
         var komponenteCat = categories.FirstOrDefault(c => c.Name.Contains("Komponente"));
 
+        // Subcategories (if they are missing, e.g. in an older database, the product goes to the main category).
+        var procesoriCat = categories.FirstOrDefault(c => c.Name == "Procesori");
+        var graficheCat = categories.FirstOrDefault(c => c.Name == "Grafičke kartice");
+        var ramCat = categories.FirstOrDefault(c => c.Name == "RAM");
+        var ssdCat = categories.FirstOrDefault(c => c.Name == "SSD");
+        var misCat = categories.FirstOrDefault(c => c.Name == "Miševi");
+        var tastatureCat = categories.FirstOrDefault(c => c.Name == "Tastature");
+        var monitoriCat = categories.FirstOrDefault(c => c.Name == "Monitori");
+
         var products = new List<ProductEntity>();
 
         // Računari
@@ -389,7 +417,7 @@ public static class DynamicDataSeeder
                     Description = "Wireless Performance Mouse, 8K DPI, USB-C, Bluetooth",
                     Price = 149.00m,
                     StockQuantity = 50,
-                    CategoryId = periferijaCat.Id,
+                    CategoryId = (misCat ?? periferijaCat).Id,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-6)
                 },
@@ -402,7 +430,7 @@ public static class DynamicDataSeeder
                     Description = "Wireless TKL, Hot-swappable, RGB Backlight, Gateron Switch",
                     Price = 189.00m,
                     StockQuantity = 35,
-                    CategoryId = periferijaCat.Id,
+                    CategoryId = (tastatureCat ?? periferijaCat).Id,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-5)
                 },
@@ -415,7 +443,7 @@ public static class DynamicDataSeeder
                     Description = "27\" QHD IPS Monitor, USB-C Hub, 90W Power Delivery",
                     Price = 749.00m,
                     StockQuantity = 22,
-                    CategoryId = periferijaCat.Id,
+                    CategoryId = (monitoriCat ?? periferijaCat).Id,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-4)
                 },
@@ -449,7 +477,7 @@ public static class DynamicDataSeeder
                     Description = "16-Core, 32-Thread Desktop Processor, 5.7 GHz Max Boost",
                     Price = 899.00m,
                     StockQuantity = 15,
-                    CategoryId = komponenteCat.Id,
+                    CategoryId = (procesoriCat ?? komponenteCat).Id,
                     Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-2)
@@ -463,7 +491,7 @@ public static class DynamicDataSeeder
                     Description = "16GB GDDR6X, Ray Tracing, DLSS 3, Ada Lovelace Architecture",
                     Price = 1899.00m,
                     StockQuantity = 10,
-                    CategoryId = komponenteCat.Id,
+                    CategoryId = (graficheCat ?? komponenteCat).Id,
                     Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow.AddDays(-1)
@@ -477,7 +505,7 @@ public static class DynamicDataSeeder
                     Description = "2x16GB DDR5-6000 CL30, Intel XMP 3.0, AMD EXPO",
                     Price = 249.00m,
                     StockQuantity = 45,
-                    CategoryId = komponenteCat.Id,
+                    CategoryId = (ramCat ?? komponenteCat).Id,
                     Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow
@@ -491,7 +519,7 @@ public static class DynamicDataSeeder
                     Description = "PCIe 4.0, 7450/6900 MB/s Read/Write, V-NAND Technology",
                     Price = 299.00m,
                     StockQuantity = 38,
-                    CategoryId = komponenteCat.Id,
+                    CategoryId = (ssdCat ?? komponenteCat).Id,
                     Platform = ProductPlatform.PC,
                     IsEnabled = true,
                     CreatedAtUtc = DateTime.UtcNow
@@ -533,7 +561,7 @@ public static class DynamicDataSeeder
                 WarrantyMonths = 3,
                 Price = 450.00m,
                 StockQuantity = 1,
-                CategoryId = komponenteCat.Id,
+                CategoryId = (graficheCat ?? komponenteCat).Id,
                 IsEnabled = true,
                 CreatedAtUtc = DateTime.UtcNow
             });

@@ -8,4 +8,9 @@ public class CreateProductCategoryCommand : IRequest<int>
     /// New categories are enabled unless the client sends <c>false</c>.
     /// </summary>
     public bool IsEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Parent (main) category; null = this is a main category. (optional)
+    /// </summary>
+    public int? ParentCategoryId { get; set; }
 }
