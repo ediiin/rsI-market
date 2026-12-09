@@ -13,4 +13,11 @@ public class GetProductByIdQueryDto
 
     /// <summary>Relative image URL (e.g. <c>/uploads/products/{guid}.webp</c>) or null.</summary>
     public required string? ImageUrl { get; init; }
+
+    public required string? Brand { get; init; }
+    public required string Sku { get; init; }
+    public required ProductCondition Condition { get; init; }
+    public required int? ConditionGrade { get; init; }
+    public required ProductPlatform? Platform { get; init; }
+    public required int WarrantyMonths { get; init; }
 }

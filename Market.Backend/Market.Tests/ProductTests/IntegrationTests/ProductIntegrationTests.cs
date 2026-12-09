@@ -1,8 +1,9 @@
-using Market.Application.Common;
+﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
 using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
+using Market.Domain.Entities.Catalog;
 using Market.Shared.Dtos;
 using System.Net;
 using System.Net.Http.Headers;
@@ -34,6 +35,7 @@ public class ProductIntegrationTests
         var response = await adminClient.PostAsJsonAsync("/Products", new
         {
             Name = name,
+            Sku = $"T-{Guid.NewGuid():N}",
             Price = 10m,
             StockQuantity = 5,
             CategoryId = categories!.Items[0].Id,
@@ -76,7 +78,7 @@ public class ProductIntegrationTests
         // Act
         var available = await admin.GetFromJsonAsync<CheckProductNameAvailabilityQueryDto>(
             $"/Products/name-available?name={name.ToUpperInvariant()}");
-        var response = await admin.PostAsJsonAsync("/Products", new { Name = name.ToUpperInvariant(), Price = 1m, CategoryId = 1 });
+        var response = await admin.PostAsJsonAsync("/Products", new { Name = name.ToUpperInvariant(), Sku = $"T-{Guid.NewGuid():N}", Price = 1m, CategoryId = 1 });
 
         // Assert
         // (the unique name needs the database, so the handler checks it: 409, not a field error from the validator)
@@ -97,7 +99,7 @@ public class ProductIntegrationTests
         await CreateProductAsync(admin, first, isEnabled: true);
         var secondId = await CreateProductAsync(admin, second, isEnabled: true);
         var categories = await admin.GetFromJsonAsync<PageResult<ListProductCategoriesQueryDto>>("/ProductCategories?onlyEnabled=true");
-        object Body(string name) => new { Name = name, Price = 10m, StockQuantity = 5, CategoryId = categories!.Items[0].Id, IsEnabled = true };
+        object Body(string name) => new { Name = name, Sku = $"T-{name}", Price = 10m, StockQuantity = 5, CategoryId = categories!.Items[0].Id, IsEnabled = true };
 
         // Act
         var duplicate = await admin.PutAsJsonAsync($"/Products/{secondId}", Body(first.ToUpperInvariant()));
@@ -157,5 +159,83 @@ public class ProductIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
         Assert.Equal("file", Assert.Single(error!.Errors!).Field);
+    }
+
+    [Fact]
+    public async Task Post_Product_DuplicateSkuInDifferentCase_ShouldReturnConflict()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var categories = await admin.GetFromJsonAsync<PageResult<ListProductCategoriesQueryDto>>("/ProductCategories?onlyEnabled=true");
+        var sku = $"dup-{Guid.NewGuid():N}";
+        object Body(string name, string productSku) => new { Name = name, Sku = productSku, Price = 10m, CategoryId = categories!.Items[0].Id };
+        var first = await admin.PostAsJsonAsync("/Products", Body($"Sku A {Guid.NewGuid():N}", sku));
+        first.EnsureSuccessStatusCode();
+
+        // Act
+        var response = await admin.PostAsJsonAsync("/Products", Body($"Sku B {Guid.NewGuid():N}", sku.ToUpperInvariant()));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
+        Assert.Equal("Proizvod sa ovom šifrom (SKU) već postoji.", error!.Message);
+    }
+
+    [Theory]
+    [InlineData(2, null)] // used product without a grade
+    [InlineData(2, 6)]    // grade out of range
+    [InlineData(1, 3)]    // new product with a grade
+    public async Task Post_Product_InvalidConditionGrade_ShouldReturnFieldError(int condition, int? conditionGrade)
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var categories = await admin.GetFromJsonAsync<PageResult<ListProductCategoriesQueryDto>>("/ProductCategories?onlyEnabled=true");
+
+        // Act
+        var response = await admin.PostAsJsonAsync("/Products", new
+        {
+            Name = $"Grade {Guid.NewGuid():N}",
+            Sku = $"T-{Guid.NewGuid():N}",
+            Price = 10m,
+            CategoryId = categories!.Items[0].Id,
+            Condition = condition,
+            ConditionGrade = conditionGrade
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
+        Assert.Equal("conditionGrade", Assert.Single(error!.Errors!).Field, ignoreCase: true);
+    }
+
+    [Fact]
+    public async Task Get_Products_FilterByCondition_ReturnsOnlyUsed()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var categories = await admin.GetFromJsonAsync<PageResult<ListProductCategoriesQueryDto>>("/ProductCategories?onlyEnabled=true");
+        var name = $"Used {Guid.NewGuid():N}";
+        var create = await admin.PostAsJsonAsync("/Products", new
+        {
+            Name = name,
+            Sku = $"T-{Guid.NewGuid():N}",
+            Price = 10m,
+            StockQuantity = 1,
+            CategoryId = categories!.Items[0].Id,
+            Condition = 2,
+            ConditionGrade = 4,
+            WarrantyMonths = 6
+        });
+        create.EnsureSuccessStatusCode();
+
+        // Act
+        var used = await admin.GetFromJsonAsync<PageResult<ListProductsQueryDto>>($"/Products?search={name}&condition=2");
+        var onlyNew = await admin.GetFromJsonAsync<PageResult<ListProductsQueryDto>>($"/Products?search={name}&condition=1");
+
+        // Assert
+        var item = Assert.Single(used!.Items);
+        Assert.Equal(ProductCondition.Used, item.Condition);
+        Assert.Equal(4, item.ConditionGrade);
+        Assert.Empty(onlyNew!.Items);
     }
 }

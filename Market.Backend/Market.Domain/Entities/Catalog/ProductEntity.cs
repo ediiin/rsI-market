@@ -49,6 +49,36 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public string? ImageUrl { get; set; }
 
+    /// <summary>
+    /// Brand, e.g. "Sony", "Logitech". (optional)
+    /// </summary>
+    public string? Brand { get; set; }
+
+    /// <summary>
+    /// Stock keeping unit: the shop's own product code, unique among non-deleted products.
+    /// </summary>
+    public string Sku { get; set; } = string.Empty;
+
+    /// <summary>
+    /// New or used product.
+    /// </summary>
+    public ProductCondition Condition { get; set; } = ProductCondition.New;
+
+    /// <summary>
+    /// Condition grade of a used product, 1 (poor) to 5 (like new). Null for new products.
+    /// </summary>
+    public int? ConditionGrade { get; set; }
+
+    /// <summary>
+    /// Platform the product is made for. (optional)
+    /// </summary>
+    public ProductPlatform? Platform { get; set; }
+
+    /// <summary>
+    /// Warranty length in months (0 = no warranty).
+    /// </summary>
+    public int WarrantyMonths { get; set; }
+
 
     // Many-to-many: Users who favorited this product
     public ICollection<UserProductFavoriteEntity> FavoritedByUsers { get; private set; } = new List<UserProductFavoriteEntity>();
@@ -74,5 +104,15 @@ public class ProductEntity : BaseEntity
         public const int DescriptionMaxLength = 1000;
 
         public const int ImageUrlMaxLength = 500;
+
+        public const int BrandMaxLength = 100;
+
+        public const int SkuMaxLength = 50;
+
+        public const int ConditionGradeMin = 1;
+
+        public const int ConditionGradeMax = 5;
+
+        public const int WarrantyMonthsMax = 60;
     }
 }

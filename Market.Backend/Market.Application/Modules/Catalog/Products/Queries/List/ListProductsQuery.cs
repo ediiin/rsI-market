@@ -7,4 +7,10 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 
     /// <summary>Only products of this category. (optional)</summary>
     public int? CategoryId { get; init; }
+
+    /// <summary>Only new or only used products. (optional)</summary>
+    public ProductCondition? Condition { get; init; }
+
+    /// <summary>Only products for this platform. (optional)</summary>
+    public ProductPlatform? Platform { get; init; }
 }

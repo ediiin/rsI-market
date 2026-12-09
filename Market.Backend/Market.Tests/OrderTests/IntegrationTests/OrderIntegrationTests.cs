@@ -1,4 +1,4 @@
-using Market.Application.Common;
+﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using System.Net;
@@ -26,6 +26,7 @@ public class OrderIntegrationTests
         var response = await adminClient.PostAsJsonAsync("/Products", new
         {
             Name = $"Order test {Guid.NewGuid():N}",
+            Sku = $"ORD-{Guid.NewGuid():N}",
             Price = price,
             StockQuantity = 10,
             CategoryId = categories!.Items[0].Id,

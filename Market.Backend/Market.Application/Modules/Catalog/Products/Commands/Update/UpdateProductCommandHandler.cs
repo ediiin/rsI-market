@@ -7,7 +7,7 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
     {
         // Input format (required name, lengths, price, stock) is checked by UpdateProductCommandValidator.
         // Rules that need the database are checked here (see ValidationBehavior):
-        // missing product → 404, duplicate name → 409, missing category → 404, disabled category → 409.
+        // missing product → 404, duplicate name or SKU → 409, missing category → 404, disabled category → 409.
         var entity = await ctx.Products
             .Where(x => x.Id == request.Id)
             .FirstOrDefaultAsync(ct);
@@ -21,6 +21,11 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
         var normalized = name.ToLower();
         if (await ctx.Products.AnyAsync(p => p.Id != request.Id && p.Name.ToLower() == normalized, ct))
             throw new MarketConflictException("Proizvod sa ovim nazivom već postoji.");
+
+        var sku = request.Sku.Trim();
+        var normalizedSku = sku.ToLower();
+        if (await ctx.Products.AnyAsync(p => p.Id != request.Id && p.Sku.ToLower() == normalizedSku, ct))
+            throw new MarketConflictException("Proizvod sa ovom šifrom (SKU) već postoji.");
 
         var productCategory = await ctx.ProductCategories
           .Where(x => x.Id == request.CategoryId)
@@ -43,6 +48,12 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
         entity.StockQuantity = request.StockQuantity;
         entity.CategoryId = request.CategoryId;
         entity.IsEnabled = request.IsEnabled;
+        entity.Brand = request.Brand?.Trim();
+        entity.Sku = sku;
+        entity.Condition = request.Condition;
+        entity.ConditionGrade = request.ConditionGrade;
+        entity.Platform = request.Platform;
+        entity.WarrantyMonths = request.WarrantyMonths;
 
         await ctx.SaveChangesAsync(ct);
 
