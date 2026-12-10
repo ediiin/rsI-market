@@ -8,7 +8,8 @@ public sealed class UpdateProductCategoryCommandValidator
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Naziv je obavezan.")
-            .MaximumLength(ProductCategoryEntity.Constraints.NameMaxLength).WithMessage($"Naziv može imati najviše {ProductCategoryEntity.Constraints.NameMaxLength} znakova.");
+            .MaximumLength(ProductCategoryEntity.Constraints.NameMaxLength)
+            .WithMessage($"Naziv može imati najviše {ProductCategoryEntity.Constraints.NameMaxLength} znakova.");
 
         // Only the format is checked here; whether the parent exists and is a main category needs the database (handler).
         RuleFor(x => x.ParentCategoryId)

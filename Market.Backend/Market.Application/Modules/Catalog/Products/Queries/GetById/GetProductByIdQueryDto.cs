@@ -11,7 +11,7 @@ public class GetProductByIdQueryDto
     public required int CategoryId { get; set; } //<-- treba poboljsati
     public required bool IsEnabled { get; init; }
 
-    /// <summary>Relative image URL (e.g. <c>/uploads/products/{guid}.webp</c>) or null.</summary>
+    /// <summary>Relative URL of the main image (e.g. <c>/uploads/products/{guid}.webp</c>) or null.</summary>
     public required string? ImageUrl { get; init; }
 
     public required string? Brand { get; init; }
@@ -20,4 +20,14 @@ public class GetProductByIdQueryDto
     public required int? ConditionGrade { get; init; }
     public required ProductPlatform? Platform { get; init; }
     public required int WarrantyMonths { get; init; }
+
+    /// <summary>Image gallery: main image first, then in the order they were added.</summary>
+    public required List<GetProductByIdQueryImageDto> Images { get; init; }
+}
+
+public class GetProductByIdQueryImageDto
+{
+    public required int Id { get; init; }
+    public required string ImageUrl { get; init; }
+    public required bool IsMain { get; init; }
 }

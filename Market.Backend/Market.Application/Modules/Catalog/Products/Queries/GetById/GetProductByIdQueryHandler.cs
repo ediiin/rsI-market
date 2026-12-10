@@ -32,7 +32,17 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                 Condition = x.Condition,
                 ConditionGrade = x.ConditionGrade,
                 Platform = x.Platform,
-                WarrantyMonths = x.WarrantyMonths
+                WarrantyMonths = x.WarrantyMonths,
+                Images = x.Images
+                    .OrderByDescending(i => i.IsMain)
+                    .ThenBy(i => i.Id)
+                    .Select(i => new GetProductByIdQueryImageDto
+                    {
+                        Id = i.Id,
+                        ImageUrl = i.ImageUrl,
+                        IsMain = i.IsMain
+                    })
+                    .ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
 

@@ -1,17 +1,15 @@
-namespace Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
+namespace Market.Application.Modules.Catalog.ProductImages.Commands.Create;
 
 /// <summary>
-/// Uploads (or replaces) the image of a product.
+/// Adds one image to a product's gallery.
 /// <para>
 /// The file arrives in the controller as ASP.NET Core <c>IFormFile</c>, but the Application layer must not
 /// depend on ASP.NET Core types. The controller therefore copies the file into this plain command
-/// (bytes + declared content type). The copy is small: the request size is limited to
-/// <see cref="MaxFileSizeBytes"/> plus a little multipart overhead (<see cref="MaxRequestSizeBytes"/>).
-/// Because the whole content is in memory, the validator can check the size, the type and the file signature,
-/// and the handler can be unit tested without HTTP.
+/// (bytes + declared content type). The request size is limited to <see cref="MaxRequestSizeBytes"/>,
+/// so the copy is small, the validator can check the file signature and the handler can be unit tested without HTTP.
 /// </para>
 /// </summary>
-public sealed class UploadProductImageCommand : IRequest<UploadProductImageCommandDto>
+public sealed class CreateProductImageCommand : IRequest<CreateProductImageCommandDto>
 {
     /// <summary>
     /// Largest accepted image: 2 MB.
@@ -26,7 +24,7 @@ public sealed class UploadProductImageCommand : IRequest<UploadProductImageComma
     /// <summary>
     /// Product identifier (from the route).
     /// </summary>
-    public int Id { get; set; }
+    public int ProductId { get; set; }
 
     /// <summary>
     /// File content; empty when the client did not send a file.
