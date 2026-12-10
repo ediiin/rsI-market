@@ -1,6 +1,6 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
-using Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
+using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
 using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
 using Market.Domain.Entities.Catalog;
@@ -124,14 +124,15 @@ public class ProductIntegrationTests
         form.Add(file, "file", "pixel.png");
 
         // Act
-        var uploadResponse = await admin.PostAsync($"/Products/{id}/image", form);
+        var uploadResponse = await admin.PostAsync($"/Products/{id}/images", form);
         uploadResponse.EnsureSuccessStatusCode();
-        var upload = await uploadResponse.Content.ReadFromJsonAsync<UploadProductImageCommandDto>();
+        var upload = await uploadResponse.Content.ReadFromJsonAsync<CreateProductImageCommandDto>();
         var servedImage = await anonymous.GetAsync(upload!.ImageUrl);
-        var deleteResponse = await admin.DeleteAsync($"/Products/{id}/image");
+        var deleteResponse = await admin.DeleteAsync($"/Products/{id}/images/{upload.Id}");
         var afterDelete = await anonymous.GetAsync(upload.ImageUrl);
 
         // Assert
+        Assert.Equal(HttpStatusCode.Created, uploadResponse.StatusCode);
         Assert.StartsWith("/uploads/products/", upload.ImageUrl);
         Assert.EndsWith(".png", upload.ImageUrl);
         Assert.Equal(HttpStatusCode.OK, servedImage.StatusCode);
@@ -153,7 +154,7 @@ public class ProductIntegrationTests
         form.Add(file, "file", "pixel.jpg");
 
         // Act
-        var response = await admin.PostAsync($"/Products/{id}/image", form);
+        var response = await admin.PostAsync($"/Products/{id}/images", form);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

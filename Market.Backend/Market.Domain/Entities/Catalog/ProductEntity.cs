@@ -44,8 +44,9 @@ public class ProductEntity : BaseEntity
     public bool IsEnabled { get; set; }
 
     /// <summary>
-    /// Relative URL of the uploaded product image, e.g. <c>/uploads/products/{guid}.webp</c>. (optional)
-    /// Set only by the image upload endpoint; the client shows it as <c>apiUrl + imageUrl</c>.
+    /// Relative URL of the main product image, e.g. <c>/uploads/products/{guid}.webp</c>. (optional)
+    /// Cached copy of the main image from <see cref="Images"/>; set only by the product image handlers.
+    /// The client shows it as <c>apiUrl + imageUrl</c>.
     /// </summary>
     public string? ImageUrl { get; set; }
 
@@ -79,6 +80,11 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public int WarrantyMonths { get; set; }
 
+
+    /// <summary>
+    /// Image gallery of the product (one of them is the main image).
+    /// </summary>
+    public IReadOnlyCollection<ProductImageEntity> Images { get; private set; } = new List<ProductImageEntity>();
 
     // Many-to-many: Users who favorited this product
     public ICollection<UserProductFavoriteEntity> FavoritedByUsers { get; private set; } = new List<UserProductFavoriteEntity>();

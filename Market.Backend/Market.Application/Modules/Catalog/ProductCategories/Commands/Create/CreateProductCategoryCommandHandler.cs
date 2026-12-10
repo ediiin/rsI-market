@@ -17,7 +17,8 @@ public class CreateProductCategoryCommandHandler(IAppDbContext context)
             throw new MarketConflictException($"Kategorija sa nazivom {normalized} već postoji.");
         }
 
-        // Subcategory rules (only when a parent is chosen). They need the database, so they live here, not in the validator.
+        // Subcategory rules (only when a parent is chosen). They need the database, so they live here,
+        // not in the validator.
         if (request.ParentCategoryId is not null)
         {
             var parent = await context.ProductCategories

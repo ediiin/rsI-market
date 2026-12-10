@@ -3,8 +3,9 @@ using Market.Application.Modules.Catalog.Products.Queries.GetById;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
 using Market.Application.Modules.Catalog.Products.Commands.Create;
 using Market.Application.Modules.Catalog.Products.Commands.Delete;
-using Market.Application.Modules.Catalog.Products.Commands.Image.Delete;
-using Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
+using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
+using Market.Application.Modules.Catalog.ProductImages.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductImages.Commands.SetMain;
 using Market.Application.Modules.Catalog.Products.Commands.Update;
 using Market.Application.Modules.Catalog.StockMovements.Commands.Create;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
@@ -76,33 +77,46 @@ public class ProductsController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Uploads or replaces the product image: <c>multipart/form-data</c> with the field <c>file</c>
-    /// (JPEG, PNG or WEBP, at most 2 MB). The previous image is deleted.
+    /// Adds an image to the product's gallery: <c>multipart/form-data</c> with the field <c>file</c>
+    /// (JPEG, PNG or WEBP, at most 2 MB). The first image becomes the main image. Returns 201 with the image.
     /// </summary>
-    [HttpPost("{id:int}/image")]
+    [HttpPost("{id:int}/images")]
     [Authorize(Policy = PolicyNames.Admin)]
-    [RequestSizeLimit(UploadProductImageCommand.MaxRequestSizeBytes)]
-    [RequestFormLimits(MultipartBodyLengthLimit = UploadProductImageCommand.MaxRequestSizeBytes)]
-    public async Task<UploadProductImageCommandDto> UploadImage(int id, IFormFile? file, CancellationToken ct)
+    [RequestSizeLimit(CreateProductImageCommand.MaxRequestSizeBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = CreateProductImageCommand.MaxRequestSizeBytes)]
+    public async Task<ActionResult<CreateProductImageCommandDto>> CreateImage(int id, IFormFile? file, CancellationToken ct)
     {
         // IFormFile stays in the API layer: the command gets plain bytes and the declared content type.
         // A missing file becomes empty content, so the validator returns the usual field error on "file".
-        var command = new UploadProductImageCommand
+        var command = new CreateProductImageCommand
         {
-            Id = id,
+            ProductId = id,
             Content = file is null ? [] : await ReadAllBytesAsync(file, ct),
             ContentType = file?.ContentType ?? string.Empty
         };
 
         var result = await sender.Send(command, ct);
-        return result;
+
+        // A single image has no GET endpoint, so Location points to the product (it lists its images).
+        return CreatedAtAction(nameof(GetById), new { id }, result);
     }
 
-    [HttpDelete("{id:int}/image")]
+    /// <summary>
+    /// Makes the image the product's main image.
+    /// </summary>
+    [HttpPut("{id:int}/images/{imageId:int}/main")]
     [Authorize(Policy = PolicyNames.Admin)]
-    public async Task DeleteImage(int id, CancellationToken ct)
+    public async Task SetMainImage(int id, int imageId, CancellationToken ct)
     {
-        await sender.Send(new DeleteProductImageCommand { Id = id }, ct);
+        await sender.Send(new SetMainProductImageCommand { ProductId = id, ImageId = imageId }, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpDelete("{id:int}/images/{imageId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task DeleteImage(int id, int imageId, CancellationToken ct)
+    {
+        await sender.Send(new DeleteProductImageCommand { ProductId = id, ImageId = imageId }, ct);
         // no return -> 204 No Content
     }
 

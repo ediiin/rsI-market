@@ -1,4 +1,4 @@
-using Market.Application.Modules.Catalog.Products.Commands.Image.Upload;
+﻿using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
 using Market.Infrastructure.Common;
 using Microsoft.Extensions.FileProviders;
 
@@ -11,7 +11,7 @@ public class ProductImageUnitTests
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01];
     private static readonly byte[] Webp = [.. "RIFF"u8, 0x24, 0x00, 0x00, 0x00, .. "WEBPVP8 "u8];
 
-    private readonly UploadProductImageCommandValidator _validator = new();
+    private readonly CreateProductImageCommandValidator _validator = new();
 
     [Theory]
     [InlineData("image/png")]
@@ -21,7 +21,7 @@ public class ProductImageUnitTests
     {
         // Arrange
         var content = contentType switch { "image/png" => Png, "image/jpeg" => Jpeg, _ => Webp };
-        var command = new UploadProductImageCommand { Id = 1, Content = content, ContentType = contentType };
+        var command = new CreateProductImageCommand { ProductId = 1, Content = content, ContentType = contentType };
 
         // Act
         var result = _validator.Validate(command);
@@ -34,7 +34,7 @@ public class ProductImageUnitTests
     public void Validator_ContentNotMatchingDeclaredType_IsInvalidOnFileField()
     {
         // Arrange: a text file renamed to .png
-        var command = new UploadProductImageCommand { Id = 1, Content = "hello world"u8.ToArray(), ContentType = "image/png" };
+        var command = new CreateProductImageCommand { ProductId = 1, Content = "hello world"u8.ToArray(), ContentType = "image/png" };
 
         // Act
         var result = _validator.Validate(command);
@@ -48,9 +48,9 @@ public class ProductImageUnitTests
     public void Validator_FileLargerThan2Mb_IsInvalid()
     {
         // Arrange
-        var content = new byte[UploadProductImageCommand.MaxFileSizeBytes + 1];
+        var content = new byte[CreateProductImageCommand.MaxFileSizeBytes + 1];
         Png.CopyTo(content, 0);
-        var command = new UploadProductImageCommand { Id = 1, Content = content, ContentType = "image/png" };
+        var command = new CreateProductImageCommand { ProductId = 1, Content = content, ContentType = "image/png" };
 
         // Act
         var result = _validator.Validate(command);
