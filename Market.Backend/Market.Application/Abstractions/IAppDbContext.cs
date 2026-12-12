@@ -11,6 +11,7 @@ public interface IAppDbContext
     DbSet<PromotionEntity> Promotions { get; }
     DbSet<StockMovementEntity> StockMovements { get; }
     DbSet<ProductImageEntity> ProductImages { get; }
+    DbSet<ProductSpecificationEntity> ProductSpecifications { get; }
     DbSet<MarketUserEntity> Users { get; }
     DbSet<RefreshTokenEntity> RefreshTokens { get; }
     DbSet<PasswordResetTokenEntity> PasswordResetTokens { get; }

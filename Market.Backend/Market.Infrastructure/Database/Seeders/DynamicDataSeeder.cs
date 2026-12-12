@@ -32,6 +32,7 @@ public static class DynamicDataSeeder
         await SeedProductCategoriesAsync(context);
         await SeedUsersAsync(context);
         await SeedProductsAsync(context);
+        await SeedProductSpecificationsAsync(context);
         await SeedOrdersAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
@@ -585,6 +586,63 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine($"✅ Dynamic seed: {products.Count} products added.");
+    }
+
+    /// <summary>
+    /// Adds technical specifications to a few demo products if there are none in the database yet.
+    /// Products are found by name, so an existing database gets them too.
+    /// </summary>
+    private static async Task SeedProductSpecificationsAsync(DatabaseContext context)
+    {
+        if (await context.ProductSpecifications.AnyAsync())
+            return;
+
+        (string ProductName, string Name, string Value)[] specifications =
+        [
+            ("AMD Ryzen 9 7950X", "Broj jezgri", "16"),
+            ("AMD Ryzen 9 7950X", "Broj niti", "32"),
+            ("AMD Ryzen 9 7950X", "Maksimalni takt", "5.7 GHz"),
+            ("AMD Ryzen 9 7950X", "Podnožje", "AM5"),
+
+            ("NVIDIA GeForce RTX 4080", "Memorija", "16 GB"),
+            ("NVIDIA GeForce RTX 4080", "Tip memorije", "GDDR6X"),
+            ("NVIDIA GeForce RTX 4080", "Arhitektura", "Ada Lovelace"),
+
+            ("Corsair Vengeance DDR5 32GB", "Kapacitet", "32 GB (2x16 GB)"),
+            ("Corsair Vengeance DDR5 32GB", "Tip", "DDR5"),
+            ("Corsair Vengeance DDR5 32GB", "Brzina", "6000 MT/s"),
+            ("Corsair Vengeance DDR5 32GB", "Latencija", "CL30"),
+
+            ("Samsung 990 PRO NVMe SSD 2TB", "Kapacitet", "2 TB"),
+            ("Samsung 990 PRO NVMe SSD 2TB", "Interfejs", "PCIe 4.0 NVMe"),
+            ("Samsung 990 PRO NVMe SSD 2TB", "Brzina čitanja", "7450 MB/s"),
+            ("Samsung 990 PRO NVMe SSD 2TB", "Brzina pisanja", "6900 MB/s"),
+
+            ("Dell UltraSharp U2723DE", "Dijagonala", "27\""),
+            ("Dell UltraSharp U2723DE", "Rezolucija", "2560x1440 (QHD)"),
+            ("Dell UltraSharp U2723DE", "Tip panela", "IPS")
+        ];
+
+        var productIds = await context.Products
+            .ToDictionaryAsync(p => p.Name, p => p.Id);
+
+        foreach (var specification in specifications)
+        {
+            // A demo product could have been renamed or deleted in an existing database.
+            if (!productIds.TryGetValue(specification.ProductName, out var productId))
+                continue;
+
+            context.ProductSpecifications.Add(new ProductSpecificationEntity
+            {
+                ProductId = productId,
+                Name = specification.Name,
+                Value = specification.Value
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: product specifications added.");
     }
 
     /// <summary>

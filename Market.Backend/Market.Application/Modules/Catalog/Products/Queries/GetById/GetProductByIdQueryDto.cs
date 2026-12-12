@@ -23,6 +23,9 @@ public class GetProductByIdQueryDto
 
     /// <summary>Image gallery: main image first, then in the order they were added.</summary>
     public required List<GetProductByIdQueryImageDto> Images { get; init; }
+
+    /// <summary>Technical specifications, in the order they were added.</summary>
+    public required List<GetProductByIdQuerySpecificationDto> Specifications { get; init; }
 }
 
 public class GetProductByIdQueryImageDto
@@ -30,4 +33,11 @@ public class GetProductByIdQueryImageDto
     public required int Id { get; init; }
     public required string ImageUrl { get; init; }
     public required bool IsMain { get; init; }
+}
+
+public class GetProductByIdQuerySpecificationDto
+{
+    public required int Id { get; init; }
+    public required string Name { get; init; }
+    public required string Value { get; init; }
 }

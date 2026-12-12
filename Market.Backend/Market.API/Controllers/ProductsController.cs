@@ -1,12 +1,15 @@
-﻿using Market.Application.Modules.Catalog.Products.Queries.List;
-using Market.Application.Modules.Catalog.Products.Queries.GetById;
-using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
-using Market.Application.Modules.Catalog.Products.Commands.Create;
-using Market.Application.Modules.Catalog.Products.Commands.Delete;
-using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
+﻿using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
 using Market.Application.Modules.Catalog.ProductImages.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductImages.Commands.SetMain;
+using Market.Application.Modules.Catalog.Products.Commands.Create;
+using Market.Application.Modules.Catalog.Products.Commands.Delete;
 using Market.Application.Modules.Catalog.Products.Commands.Update;
+using Market.Application.Modules.Catalog.Products.Queries.GetById;
+using Market.Application.Modules.Catalog.Products.Queries.List;
+using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
+using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Create;
+using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Update;
 using Market.Application.Modules.Catalog.StockMovements.Commands.Create;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Shared.Constants;
@@ -117,6 +120,43 @@ public class ProductsController(ISender sender) : ControllerBase
     public async Task DeleteImage(int id, int imageId, CancellationToken ct)
     {
         await sender.Send(new DeleteProductImageCommand { ProductId = id, ImageId = imageId }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Adds a specification (name/value) to the product. Returns 201 with the specification id.
+    /// </summary>
+    [HttpPost("{id:int}/specifications")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task<ActionResult<int>> CreateSpecification(int id, CreateProductSpecificationCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.ProductId = id;
+        int specificationId = await sender.Send(command, ct);
+
+        // A single specification has no GET endpoint, so Location points to the product.
+        return CreatedAtAction(nameof(GetById), new { id }, new { id = specificationId });
+    }
+
+    /// <summary>
+    /// Changes the name and value of one specification of the product.
+    /// </summary>
+    [HttpPut("{id:int}/specifications/{specId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task UpdateSpecification(int id, int specId, UpdateProductSpecificationCommand command, CancellationToken ct)
+    {
+        // IDs from the route take precedence
+        command.ProductId = id;
+        command.Id = specId;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpDelete("{id:int}/specifications/{specId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task DeleteSpecification(int id, int specId, CancellationToken ct)
+    {
+        await sender.Send(new DeleteProductSpecificationCommand { Id = specId, ProductId = id }, ct);
         // no return -> 204 No Content
     }
 

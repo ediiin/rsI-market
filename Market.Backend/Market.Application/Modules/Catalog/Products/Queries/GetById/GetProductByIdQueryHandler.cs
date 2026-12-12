@@ -42,6 +42,15 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                         ImageUrl = i.ImageUrl,
                         IsMain = i.IsMain
                     })
+                    .ToList(),
+                Specifications = x.Specifications
+                    .OrderBy(s => s.Id)
+                    .Select(s => new GetProductByIdQuerySpecificationDto
+                    {
+                        Id = s.Id,
+                        Name = s.Name,
+                        Value = s.Value
+                    })
                     .ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);
