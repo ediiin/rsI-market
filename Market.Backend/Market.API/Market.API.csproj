@@ -12,8 +12,12 @@
   <ItemGroup>
     <!-- MediatR is pinned to 12.5.0 on purpose: version 13+ requires a commercial license. Do not upgrade. -->
     <PackageReference Include="MediatR" Version="12.5.0" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.13" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.13">
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
+    <!-- Not used directly: JwtBearer 10.0.16 brings it through Microsoft.IdentityModel.Tokens 8.19.2 as 10.0.2,
+         which has a known vulnerability (GHSA-jhxf-6qff-p2jg, reported by "dotnet list package" with the vulnerable option).
+         Pinned to the patched version; remove this line once JwtBearer depends on a patched version. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
