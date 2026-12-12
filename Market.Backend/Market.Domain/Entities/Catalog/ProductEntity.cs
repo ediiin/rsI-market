@@ -86,6 +86,12 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public IReadOnlyCollection<ProductImageEntity> Images { get; private set; } = new List<ProductImageEntity>();
 
+    /// <summary>
+    /// Technical specifications of the product (name/value pairs). Read-only: rows are added through the
+    /// product specification handlers, where the rules (limit, duplicate name) are checked.
+    /// </summary>
+    public IReadOnlyCollection<ProductSpecificationEntity> Specifications { get; private set; } = new List<ProductSpecificationEntity>();
+
     // Many-to-many: Users who favorited this product
     public ICollection<UserProductFavoriteEntity> FavoritedByUsers { get; private set; } = new List<UserProductFavoriteEntity>();
 
