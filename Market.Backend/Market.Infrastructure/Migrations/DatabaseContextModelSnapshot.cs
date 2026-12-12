@@ -17,7 +17,7 @@ namespace Market.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -210,6 +210,40 @@ namespace Market.Infrastructure.Migrations
                     b.ToTable("ProductSpecifications", (string)null);
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductTagEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TagId");
+
+                    b.HasIndex("ProductId", "TagId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ProductTags", (string)null);
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.PromotionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -303,6 +337,37 @@ namespace Market.Infrastructure.Migrations
                     b.HasIndex("ProductId", "CreatedAtUtc");
 
                     b.ToTable("StockMovements", (string)null);
+                });
+
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.TagEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Tags", (string)null);
                 });
 
             modelBuilder.Entity("Market.Domain.Entities.Catalog.UserProductFavoriteEntity", b =>
@@ -901,6 +966,25 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductTagEntity", b =>
+                {
+                    b.HasOne("Market.Domain.Entities.Catalog.ProductEntity", "Product")
+                        .WithMany("ProductTags")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Market.Domain.Entities.Catalog.TagEntity", "Tag")
+                        .WithMany("ProductTags")
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+
+                    b.Navigation("Tag");
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.StockMovementEntity", b =>
                 {
                     b.HasOne("Market.Domain.Entities.Identity.MarketUserEntity", "CreatedByUser")
@@ -1025,7 +1109,14 @@ namespace Market.Infrastructure.Migrations
 
                     b.Navigation("Images");
 
+                    b.Navigation("ProductTags");
+
                     b.Navigation("Specifications");
+                });
+
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.TagEntity", b =>
+                {
+                    b.Navigation("ProductTags");
                 });
 
             modelBuilder.Entity("Market.Domain.Entities.Finance.CurrencyEntity", b =>

@@ -38,6 +38,12 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
             q = q.Where(x => x.Platform == request.Platform);
         }
 
+        // Each tag adds one more condition (AND), so the product must have all selected tags.
+        foreach (var tagId in request.TagIds)
+        {
+            q = q.Where(x => x.ProductTags.Any(pt => pt.TagId == tagId));
+        }
+
         // ThenBy(Id) makes the order stable (Name is not unique), so paging never skips or repeats rows.
         var projectedQuery = q.OrderBy(x => x.Name)
             .ThenBy(x => x.Id)

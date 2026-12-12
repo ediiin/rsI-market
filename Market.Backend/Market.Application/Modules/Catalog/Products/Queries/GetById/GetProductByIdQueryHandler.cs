@@ -51,6 +51,15 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                         Name = s.Name,
                         Value = s.Value
                     })
+                    .ToList(),
+                // Through the join table to the tag itself: the client gets the tag id, not the link id.
+                Tags = x.ProductTags
+                    .OrderBy(pt => pt.Tag.Name)
+                    .Select(pt => new GetProductByIdQueryTagDto
+                    {
+                        Id = pt.TagId,
+                        Name = pt.Tag.Name
+                    })
                     .ToList()
             })
             .FirstOrDefaultAsync(cancellationToken);

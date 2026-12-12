@@ -13,4 +13,7 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 
     /// <summary>Only products for this platform. (optional)</summary>
     public ProductPlatform? Platform { get; init; }
+
+    /// <summary>Only products that have all of these tags: <c>?tagIds=1&amp;tagIds=2</c>. (optional)</summary>
+    public List<int> TagIds { get; init; } = [];
 }

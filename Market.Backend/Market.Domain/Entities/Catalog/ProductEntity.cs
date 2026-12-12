@@ -92,6 +92,11 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public IReadOnlyCollection<ProductSpecificationEntity> Specifications { get; private set; } = new List<ProductSpecificationEntity>();
 
+    /// <summary>
+    /// Links to the product's tags. Read-only: rows are added through the product tag handlers.
+    /// </summary>
+    public IReadOnlyCollection<ProductTagEntity> ProductTags { get; private set; } = new List<ProductTagEntity>();
+
     // Many-to-many: Users who favorited this product
     public ICollection<UserProductFavoriteEntity> FavoritedByUsers { get; private set; } = new List<UserProductFavoriteEntity>();
 

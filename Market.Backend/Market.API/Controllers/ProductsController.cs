@@ -10,6 +10,8 @@ using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Create;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Update;
+using Market.Application.Modules.Catalog.ProductTags.Commands.Create;
+using Market.Application.Modules.Catalog.ProductTags.Commands.Delete;
 using Market.Application.Modules.Catalog.StockMovements.Commands.Create;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Shared.Constants;
@@ -157,6 +159,28 @@ public class ProductsController(ISender sender) : ControllerBase
     public async Task DeleteSpecification(int id, int specId, CancellationToken ct)
     {
         await sender.Send(new DeleteProductSpecificationCommand { Id = specId, ProductId = id }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Adds an existing tag to the product. The client already knows both ids, so there is no body and no result.
+    /// </summary>
+    [HttpPost("{id:int}/tags/{tagId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task CreateTag(int id, int tagId, CancellationToken ct)
+    {
+        await sender.Send(new CreateProductTagCommand { ProductId = id, TagId = tagId }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Removes the tag from the product. The tag itself stays.
+    /// </summary>
+    [HttpDelete("{id:int}/tags/{tagId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task DeleteTag(int id, int tagId, CancellationToken ct)
+    {
+        await sender.Send(new DeleteProductTagCommand { ProductId = id, TagId = tagId }, ct);
         // no return -> 204 No Content
     }
 
