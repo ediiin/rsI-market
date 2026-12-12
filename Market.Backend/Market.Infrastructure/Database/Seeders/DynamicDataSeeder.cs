@@ -33,6 +33,7 @@ public static class DynamicDataSeeder
         await SeedUsersAsync(context);
         await SeedProductsAsync(context);
         await SeedProductSpecificationsAsync(context);
+        await SeedTagsAsync(context);
         await SeedOrdersAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
@@ -643,6 +644,48 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: product specifications added.");
+    }
+
+    /// <summary>
+    /// Demo tags and their links to products. Runs only while there are no tags.
+    /// </summary>
+    private static async Task SeedTagsAsync(DatabaseContext context)
+    {
+        if (await context.Tags.AnyAsync())
+            return;
+
+        (string TagName, string[] ProductNames)[] tags =
+        [
+            ("Gaming", ["HP Pavilion Gaming Desktop", "ASUS ROG Zephyrus G14", "AMD Ryzen 9 7950X",
+                "NVIDIA GeForce RTX 4080", "NVIDIA GeForce RTX 3070 (polovna)", "Corsair Vengeance DDR5 32GB"]),
+            ("RGB", ["ASUS ROG Zephyrus G14", "Keychron K8 Pro Mechanical Keyboard"]),
+            ("Wireless", ["Logitech MX Master 3S", "Keychron K8 Pro Mechanical Keyboard"]),
+            ("USB-C", ["Logitech MX Master 3S", "Keychron K8 Pro Mechanical Keyboard", "Dell UltraSharp U2723DE"]),
+            ("Streaming", ["Blue Yeti USB Microphone", "AMD Ryzen 9 7950X"])
+        ];
+
+        var productIds = await context.Products
+            .ToDictionaryAsync(p => p.Name, p => p.Id);
+
+        foreach (var (tagName, productNames) in tags)
+        {
+            var tag = new TagEntity { Name = tagName };
+            context.Tags.Add(tag);
+
+            foreach (var productName in productNames)
+            {
+                // A demo product could have been renamed or deleted in an existing database.
+                if (!productIds.TryGetValue(productName, out var productId))
+                    continue;
+
+                // The tag has no id yet, so the link uses the navigation; EF fills in TagId when saving.
+                context.ProductTags.Add(new ProductTagEntity { ProductId = productId, Tag = tag });
+            }
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: tags added.");
     }
 
     /// <summary>

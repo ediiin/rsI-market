@@ -26,6 +26,9 @@ public class GetProductByIdQueryDto
 
     /// <summary>Technical specifications, in the order they were added.</summary>
     public required List<GetProductByIdQuerySpecificationDto> Specifications { get; init; }
+
+    /// <summary>Tags of the product, by name.</summary>
+    public required List<GetProductByIdQueryTagDto> Tags { get; init; }
 }
 
 public class GetProductByIdQueryImageDto
@@ -40,4 +43,10 @@ public class GetProductByIdQuerySpecificationDto
     public required int Id { get; init; }
     public required string Name { get; init; }
     public required string Value { get; init; }
+}
+
+public class GetProductByIdQueryTagDto
+{
+    public required int Id { get; init; }
+    public required string Name { get; init; }
 }
