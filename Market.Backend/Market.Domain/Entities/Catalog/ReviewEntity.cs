@@ -28,6 +28,11 @@ public class ReviewEntity : BaseEntity
     public string? Comment { get; set; }
 
     /// <summary>
+    /// Likes and dislikes of this review. They are counted in the queries.
+    /// </summary>
+    public IReadOnlyCollection<ReviewReactionEntity> Reactions { get; private set; } = new List<ReviewReactionEntity>();
+
+    /// <summary>
     /// Single source of truth for technical/business constraints.
     /// Used in validators and EF configuration.
     /// </summary>

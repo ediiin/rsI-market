@@ -16,6 +16,12 @@ public sealed class DeleteReviewCommandHandler(IAppDbContext ctx, IAppCurrentUse
         if (review.MarketUserId != currentUser.UserId && !currentUser.IsAdmin)
             throw new MarketForbiddenException("Možete obrisati samo svoju recenziju.");
 
+        // Reactions of this review are deleted too, otherwise they would point to a deleted review.
+        var reactions = await ctx.ReviewReactions
+            .Where(x => x.ReviewId == review.Id)
+            .ToListAsync(ct);
+
+        ctx.ReviewReactions.RemoveRange(reactions);
         ctx.Reviews.Remove(review);
         await ctx.SaveChangesAsync(ct);
 

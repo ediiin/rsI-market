@@ -384,6 +384,43 @@ namespace Market.Infrastructure.Migrations
                     b.ToTable("Reviews", (string)null);
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ReviewReactionEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsLike")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MarketUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ReviewId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarketUserId");
+
+                    b.HasIndex("ReviewId", "MarketUserId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ReviewReactions", (string)null);
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.StockMovementEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1111,6 +1148,25 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ReviewReactionEntity", b =>
+                {
+                    b.HasOne("Market.Domain.Entities.Identity.MarketUserEntity", "MarketUser")
+                        .WithMany()
+                        .HasForeignKey("MarketUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Market.Domain.Entities.Catalog.ReviewEntity", "Review")
+                        .WithMany("Reactions")
+                        .HasForeignKey("ReviewId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("MarketUser");
+
+                    b.Navigation("Review");
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.StockMovementEntity", b =>
                 {
                     b.HasOne("Market.Domain.Entities.Identity.MarketUserEntity", "CreatedByUser")
@@ -1240,6 +1296,11 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Reviews");
 
                     b.Navigation("Specifications");
+                });
+
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ReviewEntity", b =>
+                {
+                    b.Navigation("Reactions");
                 });
 
             modelBuilder.Entity("Market.Domain.Entities.Catalog.TagEntity", b =>

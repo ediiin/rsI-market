@@ -11,7 +11,7 @@ public sealed class ListReviewsQueryHandler(IAppDbContext ctx, IAppCurrentUser c
         if (!productExists)
             throw new MarketNotFoundException($"Proizvod (ID={request.ProductId}) nije pronađen.");
 
-        // Null for a visitor who is not logged in: then no review is "mine".
+        // Null for a visitor who is not logged in: then no review and no reaction is "mine".
         var userId = currentUser.UserId;
 
         var q = ctx.Reviews.AsNoTracking()
@@ -32,6 +32,13 @@ public sealed class ListReviewsQueryHandler(IAppDbContext ctx, IAppCurrentUser c
                 Comment = x.Comment,
                 AuthorName = x.MarketUser.Firstname + " " + x.MarketUser.Lastname.Substring(0, 1) + ".",
                 IsMine = x.MarketUserId == userId,
+                LikeCount = x.Reactions.Count(r => r.IsLike),
+                DislikeCount = x.Reactions.Count(r => !r.IsLike),
+                // The cast to bool? gives null (not false = dislike) when the user has not reacted.
+                MyReaction = x.Reactions
+                    .Where(r => r.MarketUserId == userId)
+                    .Select(r => (bool?)r.IsLike)
+                    .FirstOrDefault(),
                 CreatedAtUtc = x.CreatedAtUtc
             });
 

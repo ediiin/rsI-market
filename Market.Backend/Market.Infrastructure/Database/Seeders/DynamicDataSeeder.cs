@@ -40,6 +40,7 @@ public static class DynamicDataSeeder
         await SeedOrdersAsync(context);
         await SeedDemoBuyerAsync(context);
         await SeedReviewsAsync(context);
+        await SeedReviewReactionsAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
     }
@@ -1031,6 +1032,35 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: reviews added.");
+    }
+
+    /// <summary>
+    /// Demo likes and dislikes from two customers. The demo buyer has none, so they can be tried out.
+    /// Runs only while there are no reactions.
+    /// </summary>
+    private static async Task SeedReviewReactionsAsync(DatabaseContext context)
+    {
+        if (await context.ReviewReactions.AnyAsync())
+            return;
+
+        var iris = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[1]);
+        var azra = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[2]);
+        var reviews = await context.Reviews.ToListAsync();
+
+        foreach (var review in reviews)
+        {
+            // The same rule as in the API: nobody reacts to their own review.
+            if (iris is not null && review.MarketUserId != iris.Id)
+                context.ReviewReactions.Add(new ReviewReactionEntity { ReviewId = review.Id, MarketUserId = iris.Id, IsLike = true });
+
+            // Azra likes only the reviews with 5 stars and dislikes the others.
+            if (azra is not null && review.MarketUserId != azra.Id)
+                context.ReviewReactions.Add(new ReviewReactionEntity { ReviewId = review.Id, MarketUserId = azra.Id, IsLike = review.Rating == 5 });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: review reactions added.");
     }
 
     /// <summary>
