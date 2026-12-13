@@ -24,6 +24,8 @@ public static class DynamicDataSeeder
         "azra.smajic@email.com"
     ];
 
+    private const string DemoBuyerEmail = "edin@market.local";
+
     public static async Task SeedAsync(DatabaseContext context)
     {
         // Šema baze se ne kreira ovdje: DatabaseInitializer prije seed-a pokreće migracije
@@ -36,6 +38,8 @@ public static class DynamicDataSeeder
         await SeedTagsAsync(context);
         await SeedDiscountsAsync(context);
         await SeedOrdersAsync(context);
+        await SeedDemoBuyerAsync(context);
+        await SeedReviewsAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
     }
@@ -936,6 +940,97 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine($"✅ Dynamic seed: {orders.Count} orders added with {orders.Sum(o => o.Items.Count)} total items.");
+    }
+
+    /// <summary>
+    /// Demo customer with a completed order, for trying out the reviews.
+    /// Checked by email (not "are there any users"), so the account is also added to an existing database.
+    /// </summary>
+    private static async Task SeedDemoBuyerAsync(DatabaseContext context)
+    {
+        if (await context.Users.AnyAsync(x => x.Email == DemoBuyerEmail))
+            return;
+
+        var hasher = new PasswordHasher<MarketUserEntity>();
+
+        var buyer = new MarketUserEntity
+        {
+            Firstname = "Edin",
+            Lastname = "Alibegović",
+            Email = DemoBuyerEmail,
+            PasswordHash = hasher.HashPassword(null!, "Edin123!"),
+            IsAdmin = false,
+            IsManager = false,
+            IsEmployee = false,
+            IsEnabled = true
+        };
+
+        context.Users.Add(buyer);
+
+        string[] productNames = ["Dell XPS 15 9530", "Logitech MX Master 3S", "Keychron K8 Pro Mechanical Keyboard"];
+        var products = await context.Products
+            .Where(x => productNames.Contains(x.Name))
+            .ToListAsync();
+
+        // The demo products could have been renamed or deleted in an existing database.
+        if (products.Count > 0)
+        {
+            var orderedAt = DateTime.UtcNow.AddDays(-12);
+            var items = products.Select(x => CreateOrderItem(x, 1, 0m)).ToList();
+
+            context.Orders.Add(new OrderEntity
+            {
+                ReferenceNumber = "ORD-0007",
+                MarketUserId = 0, // EF sets the id from MarketUser when the new user is saved
+                MarketUser = buyer,
+                OrderedAtUtc = orderedAt,
+                PaidAtUtc = orderedAt.AddHours(1),
+                Status = OrderStatusType.Completed,
+                TotalAmount = items.Sum(x => x.Total),
+                Items = items
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: demo buyer added.");
+    }
+
+    /// <summary>
+    /// Demo reviews, only for products from completed orders (the same rule as in the API).
+    /// The demo buyer reviews one product; the others stay free for trying out "write a review".
+    /// Runs only while there are no reviews.
+    /// </summary>
+    private static async Task SeedReviewsAsync(DatabaseContext context)
+    {
+        if (await context.Reviews.AnyAsync())
+            return;
+
+        var purchases = await context.OrderItems
+            .Where(x => x.Order!.Status == OrderStatusType.Completed)
+            .Select(x => new { x.ProductId, ProductName = x.Product!.Name, x.Order!.MarketUserId, x.Order.MarketUser!.Email })
+            .Distinct() // the same product can be in more orders of one customer, but the review is only one
+            .ToListAsync();
+
+        foreach (var purchase in purchases)
+        {
+            if (purchase.Email == CustomerEmails[0] && purchase.ProductName == "Lenovo ThinkPad X1 Carbon Gen 11")
+                context.Reviews.Add(new ReviewEntity { ProductId = purchase.ProductId, MarketUserId = purchase.MarketUserId, Rating = 5, Comment = "Lagan, tih i baterija traje cijeli dan." });
+
+            if (purchase.Email == CustomerEmails[0] && purchase.ProductName == "Dell XPS 15 9530")
+                context.Reviews.Add(new ReviewEntity { ProductId = purchase.ProductId, MarketUserId = purchase.MarketUserId, Rating = 4, Comment = "Odličan ekran, ali se pod opterećenjem grije." });
+
+            // A rating without a comment is allowed.
+            if (purchase.Email == CustomerEmails[0] && purchase.ProductName == "HP Pavilion Gaming Desktop")
+                context.Reviews.Add(new ReviewEntity { ProductId = purchase.ProductId, MarketUserId = purchase.MarketUserId, Rating = 3 });
+
+            if (purchase.Email == DemoBuyerEmail && purchase.ProductName == "Dell XPS 15 9530")
+                context.Reviews.Add(new ReviewEntity { ProductId = purchase.ProductId, MarketUserId = purchase.MarketUserId, Rating = 5, Comment = "Brz i za programiranje i za igre." });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: reviews added.");
     }
 
     /// <summary>

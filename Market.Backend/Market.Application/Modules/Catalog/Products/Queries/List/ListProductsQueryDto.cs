@@ -19,4 +19,8 @@ public sealed class ListProductsQueryDto
     public required int? ConditionGrade { get; init; }
     public required ProductPlatform? Platform { get; init; }
     public required int WarrantyMonths { get; init; }
+
+    /// <summary>Average rating (1-5, not rounded) or null when there are no reviews.</summary>
+    public required double? AverageRating { get; init; }
+    public required int ReviewCount { get; init; }
 }
