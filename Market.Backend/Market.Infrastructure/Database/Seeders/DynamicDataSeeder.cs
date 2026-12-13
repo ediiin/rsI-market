@@ -41,6 +41,7 @@ public static class DynamicDataSeeder
         await SeedDemoBuyerAsync(context);
         await SeedReviewsAsync(context);
         await SeedReviewReactionsAsync(context);
+        await SeedFavoritesAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
     }
@@ -1061,6 +1062,40 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: review reactions added.");
+    }
+
+    /// <summary>
+    /// Demo favorites of the demo buyer. Runs only while there are no favorites.
+    /// </summary>
+    private static async Task SeedFavoritesAsync(DatabaseContext context)
+    {
+        if (await context.UserProductFavorites.AnyAsync())
+            return;
+
+        var buyer = await context.Users.FirstOrDefaultAsync(x => x.Email == DemoBuyerEmail);
+        if (buyer is null)
+            return;
+
+        string[] productNames = ["ASUS ROG Zephyrus G14", "Logitech MX Master 3S", "NVIDIA GeForce RTX 4080"];
+        var products = await context.Products
+            .Where(x => productNames.Contains(x.Name))
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        // A different day for each product, so the order "newest first" is visible.
+        for (var i = 0; i < products.Count; i++)
+        {
+            context.UserProductFavorites.Add(new UserProductFavoriteEntity
+            {
+                UserId = buyer.Id,
+                ProductId = products[i].Id,
+                FavoritedAt = DateTime.UtcNow.AddDays(i - products.Count)
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: favorites added.");
     }
 
     /// <summary>

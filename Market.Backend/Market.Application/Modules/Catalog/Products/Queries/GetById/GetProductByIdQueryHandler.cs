@@ -15,6 +15,9 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
             q = q.Where(x => x.IsEnabled && x.Category!.IsEnabled);
         }
 
+        // Null for a visitor who is not logged in: then the product is not a favorite.
+        var userId = currentUser.UserId;
+
         var dto = await q
             .Select(x => new GetProductByIdQueryDto
             {
@@ -36,6 +39,7 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                 // Calculated by the database; the cast to double? gives null (not an error) without reviews.
                 AverageRating = x.Reviews.Average(r => (double?)r.Rating),
                 ReviewCount = x.Reviews.Count(),
+                IsFavorite = x.FavoritedByUsers.Any(f => f.UserId == userId),
                 Images = x.Images
                     .OrderByDescending(i => i.IsMain)
                     .ThenBy(i => i.Id)

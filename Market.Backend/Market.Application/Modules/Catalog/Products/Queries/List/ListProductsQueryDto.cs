@@ -23,4 +23,7 @@ public sealed class ListProductsQueryDto
     /// <summary>Average rating (1-5, not rounded) or null when there are no reviews.</summary>
     public required double? AverageRating { get; init; }
     public required int ReviewCount { get; init; }
+
+    /// <summary>True when the product is in the favorites of the logged-in user (always false for a visitor).</summary>
+    public required bool IsFavorite { get; init; }
 }
