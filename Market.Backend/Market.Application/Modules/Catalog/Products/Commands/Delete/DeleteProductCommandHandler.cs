@@ -30,7 +30,13 @@ public class DeleteProductCommandHandler(IAppDbContext context, IAppCurrentUser 
             .Where(x => x.ProductId == product.Id)
             .ToListAsync(cancellationToken);
 
+        // The same for favorites: the product disappears from the favorites of all users.
+        var favorites = await context.UserProductFavorites
+            .Where(x => x.ProductId == product.Id)
+            .ToListAsync(cancellationToken);
+
         context.Discounts.RemoveRange(discounts);
+        context.UserProductFavorites.RemoveRange(favorites);
         context.Products.Remove(product);
         await context.SaveChangesAsync(cancellationToken);
 

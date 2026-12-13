@@ -25,6 +25,9 @@ public class GetProductByIdQueryDto
     public required double? AverageRating { get; init; }
     public required int ReviewCount { get; init; }
 
+    /// <summary>True when the product is in the favorites of the logged-in user (always false for a visitor).</summary>
+    public required bool IsFavorite { get; init; }
+
     /// <summary>Image gallery: main image first, then in the order they were added.</summary>
     public required List<GetProductByIdQueryImageDto> Images { get; init; }
 

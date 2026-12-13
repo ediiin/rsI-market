@@ -8,6 +8,9 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
     {
         var q = ctx.Products.AsNoTracking();
 
+        // Null for a visitor who is not logged in: then no product is a favorite.
+        var userId = currentUser.UserId;
+
         // Visitors and customers see only what can be ordered: enabled products in enabled categories.
         // The administrator sees everything (the admin product list also shows disabled products).
         if (!currentUser.IsAdmin)
@@ -65,7 +68,8 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 WarrantyMonths = x.WarrantyMonths,
                 // Calculated by the database; the cast to double? gives null (not an error) without reviews.
                 AverageRating = x.Reviews.Average(r => (double?)r.Rating),
-                ReviewCount = x.Reviews.Count()
+                ReviewCount = x.Reviews.Count(),
+                IsFavorite = x.FavoritedByUsers.Any(f => f.UserId == userId)
             });
 
         return await PageResult<ListProductsQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);
