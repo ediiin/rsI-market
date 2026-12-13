@@ -12,5 +12,11 @@ public sealed class ListReviewsQueryDto
     /// <summary>True when the logged-in user wrote this review, so the client can offer edit and delete.</summary>
     public required bool IsMine { get; init; }
 
+    public required int LikeCount { get; init; }
+    public required int DislikeCount { get; init; }
+
+    /// <summary>Reaction of the logged-in user: true = like, false = dislike, null = none.</summary>
+    public required bool? MyReaction { get; init; }
+
     public required DateTime CreatedAtUtc { get; init; }
 }

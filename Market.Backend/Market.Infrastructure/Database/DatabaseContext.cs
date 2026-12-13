@@ -16,6 +16,7 @@ public partial class DatabaseContext : DbContext, IAppDbContext
     public DbSet<ProductTagEntity> ProductTags => Set<ProductTagEntity>();
     public DbSet<DiscountEntity> Discounts => Set<DiscountEntity>();
     public DbSet<ReviewEntity> Reviews => Set<ReviewEntity>();
+    public DbSet<ReviewReactionEntity> ReviewReactions => Set<ReviewReactionEntity>();
     public DbSet<MarketUserEntity> Users => Set<MarketUserEntity>();
     public DbSet<RefreshTokenEntity> RefreshTokens => Set<RefreshTokenEntity>();
     public DbSet<PasswordResetTokenEntity> PasswordResetTokens => Set<PasswordResetTokenEntity>();

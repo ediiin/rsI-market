@@ -1,4 +1,6 @@
-﻿using Market.Application.Modules.Catalog.Reviews.Commands.Create;
+﻿using Market.Application.Modules.Catalog.ReviewReactions.Commands.Delete;
+using Market.Application.Modules.Catalog.ReviewReactions.Commands.Set;
+using Market.Application.Modules.Catalog.Reviews.Commands.Create;
 using Market.Application.Modules.Catalog.Reviews.Commands.Delete;
 using Market.Application.Modules.Catalog.Reviews.Commands.Update;
 using Market.Application.Modules.Catalog.Reviews.Queries.List;
@@ -43,6 +45,28 @@ public class ReviewsController(ISender sender) : ControllerBase
     public async Task Delete(int id, CancellationToken ct)
     {
         await sender.Send(new DeleteReviewCommand { Id = id }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Sets the caller's like or dislike. PUT because repeating the same request changes nothing.
+    /// </summary>
+    [HttpPut("{id:int}/reaction")]
+    public async Task SetReaction(int id, SetReviewReactionCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.ReviewId = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Removes the caller's reaction. No reaction id is needed: a user has at most one per review.
+    /// </summary>
+    [HttpDelete("{id:int}/reaction")]
+    public async Task DeleteReaction(int id, CancellationToken ct)
+    {
+        await sender.Send(new DeleteReviewReactionCommand { ReviewId = id }, ct);
         // no return -> 204 No Content
     }
 }
