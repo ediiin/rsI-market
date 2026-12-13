@@ -35,6 +35,7 @@ public static class DynamicDataSeeder
         await SeedUsersAsync(context);
         await SeedProductsAsync(context);
         await SeedProductSpecificationsAsync(context);
+        await SeedProductVariantsAsync(context);
         await SeedTagsAsync(context);
         await SeedDiscountsAsync(context);
         await SeedOrdersAsync(context);
@@ -651,6 +652,49 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: product specifications added.");
+    }
+
+    /// <summary>
+    /// Demo options of two products: storage size (different prices) and colour (the same price).
+    /// Runs only while there are no options.
+    /// </summary>
+    private static async Task SeedProductVariantsAsync(DatabaseContext context)
+    {
+        if (await context.ProductVariants.AnyAsync())
+            return;
+
+        (string ProductName, string Name, string Sku, decimal Price, bool IsEnabled)[] variants =
+        [
+            ("Apple iPhone 15 Pro Max", "256 GB", "IP15PM-256", 1899.00m, true),
+            ("Apple iPhone 15 Pro Max", "512 GB", "IP15PM-512", 2149.00m, true),
+            ("Apple iPhone 15 Pro Max", "1 TB", "IP15PM-1TB", 2399.00m, false), // not sold at the moment
+
+            ("Keychron K8 Pro Mechanical Keyboard", "Crna", "K8PRO-BLACK", 189.00m, true),
+            ("Keychron K8 Pro Mechanical Keyboard", "Bijela", "K8PRO-WHITE", 189.00m, true)
+        ];
+
+        var productIds = await context.Products
+            .ToDictionaryAsync(p => p.Name, p => p.Id);
+
+        foreach (var variant in variants)
+        {
+            // A demo product could have been renamed or deleted in an existing database.
+            if (!productIds.TryGetValue(variant.ProductName, out var productId))
+                continue;
+
+            context.ProductVariants.Add(new ProductVariantEntity
+            {
+                ProductId = productId,
+                Name = variant.Name,
+                Sku = variant.Sku,
+                Price = variant.Price,
+                IsEnabled = variant.IsEnabled
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: product variants added.");
     }
 
     /// <summary>

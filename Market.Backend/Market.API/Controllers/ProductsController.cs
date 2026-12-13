@@ -12,6 +12,9 @@ using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Update;
 using Market.Application.Modules.Catalog.ProductTags.Commands.Create;
 using Market.Application.Modules.Catalog.ProductTags.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductVariants.Commands.Create;
+using Market.Application.Modules.Catalog.ProductVariants.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductVariants.Commands.Update;
 using Market.Application.Modules.Catalog.StockMovements.Commands.Create;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Shared.Constants;
@@ -159,6 +162,43 @@ public class ProductsController(ISender sender) : ControllerBase
     public async Task DeleteSpecification(int id, int specId, CancellationToken ct)
     {
         await sender.Send(new DeleteProductSpecificationCommand { Id = specId, ProductId = id }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Adds an option (e.g. "256 GB") to the product. Returns 201 with the option id.
+    /// </summary>
+    [HttpPost("{id:int}/variants")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task<ActionResult<int>> CreateVariant(int id, CreateProductVariantCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.ProductId = id;
+        int variantId = await sender.Send(command, ct);
+
+        // A single option has no GET endpoint, so Location points to the product.
+        return CreatedAtAction(nameof(GetById), new { id }, new { id = variantId });
+    }
+
+    /// <summary>
+    /// Changes one option of the product.
+    /// </summary>
+    [HttpPut("{id:int}/variants/{variantId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task UpdateVariant(int id, int variantId, UpdateProductVariantCommand command, CancellationToken ct)
+    {
+        // IDs from the route take precedence
+        command.ProductId = id;
+        command.Id = variantId;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpDelete("{id:int}/variants/{variantId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task DeleteVariant(int id, int variantId, CancellationToken ct)
+    {
+        await sender.Send(new DeleteProductVariantCommand { Id = variantId, ProductId = id }, ct);
         // no return -> 204 No Content
     }
 

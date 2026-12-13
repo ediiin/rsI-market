@@ -93,6 +93,11 @@ public class ProductEntity : BaseEntity
     public IReadOnlyCollection<ProductSpecificationEntity> Specifications { get; private set; } = new List<ProductSpecificationEntity>();
 
     /// <summary>
+    /// Options the customer can choose (e.g. "256 GB"). Empty when the product is sold in one version only.
+    /// </summary>
+    public IReadOnlyCollection<ProductVariantEntity> Variants { get; private set; } = new List<ProductVariantEntity>();
+
+    /// <summary>
     /// Links to the product's tags. Read-only: rows are added through the product tag handlers.
     /// </summary>
     public IReadOnlyCollection<ProductTagEntity> ProductTags { get; private set; } = new List<ProductTagEntity>();

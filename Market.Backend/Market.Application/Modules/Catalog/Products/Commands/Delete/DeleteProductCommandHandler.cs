@@ -35,8 +35,14 @@ public class DeleteProductCommandHandler(IAppDbContext context, IAppCurrentUser 
             .Where(x => x.ProductId == product.Id)
             .ToListAsync(cancellationToken);
 
+        // Options too, otherwise their SKUs would stay taken in the unique index.
+        var variants = await context.ProductVariants
+            .Where(x => x.ProductId == product.Id)
+            .ToListAsync(cancellationToken);
+
         context.Discounts.RemoveRange(discounts);
         context.UserProductFavorites.RemoveRange(favorites);
+        context.ProductVariants.RemoveRange(variants);
         context.Products.Remove(product);
         await context.SaveChangesAsync(cancellationToken);
 

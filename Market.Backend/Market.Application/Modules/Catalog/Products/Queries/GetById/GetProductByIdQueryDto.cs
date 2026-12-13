@@ -34,6 +34,9 @@ public class GetProductByIdQueryDto
     /// <summary>Technical specifications, in the order they were added.</summary>
     public required List<GetProductByIdQuerySpecificationDto> Specifications { get; init; }
 
+    /// <summary>Options to choose from, in the order they were added. Disabled ones only for the administrator.</summary>
+    public required List<GetProductByIdQueryVariantDto> Variants { get; init; }
+
     /// <summary>Tags of the product, by name.</summary>
     public required List<GetProductByIdQueryTagDto> Tags { get; init; }
 }
@@ -50,6 +53,15 @@ public class GetProductByIdQuerySpecificationDto
     public required int Id { get; init; }
     public required string Name { get; init; }
     public required string Value { get; init; }
+}
+
+public class GetProductByIdQueryVariantDto
+{
+    public required int Id { get; init; }
+    public required string Name { get; init; }
+    public required string Sku { get; init; }
+    public required decimal Price { get; init; }
+    public required bool IsEnabled { get; init; }
 }
 
 public class GetProductByIdQueryTagDto
