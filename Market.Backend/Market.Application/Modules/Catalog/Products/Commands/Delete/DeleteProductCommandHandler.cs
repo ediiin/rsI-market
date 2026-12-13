@@ -25,6 +25,12 @@ public class DeleteProductCommandHandler(IAppDbContext context, IAppCurrentUser 
                 $"Proizvod {product.Name} se ne može obrisati jer se nalazi u narudžbama. " +
                 "Umjesto brisanja, onemogućite proizvod.");
 
+        // Discounts of this product are deleted too, otherwise they would point to a deleted product.
+        var discounts = await context.Discounts
+            .Where(x => x.ProductId == product.Id)
+            .ToListAsync(cancellationToken);
+
+        context.Discounts.RemoveRange(discounts);
         context.Products.Remove(product);
         await context.SaveChangesAsync(cancellationToken);
 

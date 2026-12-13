@@ -34,6 +34,7 @@ public static class DynamicDataSeeder
         await SeedProductsAsync(context);
         await SeedProductSpecificationsAsync(context);
         await SeedTagsAsync(context);
+        await SeedDiscountsAsync(context);
         await SeedOrdersAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
@@ -686,6 +687,66 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: tags added.");
+    }
+
+    /// <summary>
+    /// Demo discounts: one running for a category, one running for a product, one that has ended and one switched off.
+    /// Runs only while there are no discounts.
+    /// </summary>
+    private static async Task SeedDiscountsAsync(DatabaseContext context)
+    {
+        if (await context.Discounts.AnyAsync())
+            return;
+
+        // Dates are relative to the day of seeding, so the demo always has running discounts.
+        var today = DateTime.UtcNow.Date;
+
+        // A demo category or product could have been renamed or deleted in an existing database.
+        var category = await context.ProductCategories.FirstOrDefaultAsync(x => x.Name == "Periferija");
+        if (category is not null)
+        {
+            context.Discounts.Add(new DiscountEntity
+            {
+                Name = "Sedmica periferije",
+                Percent = 10,
+                CategoryId = category.Id,
+                StartsAtUtc = today.AddDays(-1),
+                EndsAtUtc = today.AddDays(30)
+            });
+        }
+
+        var product = await context.Products.FirstOrDefaultAsync(x => x.Name == "NVIDIA GeForce RTX 3070 (polovna)");
+        if (product is not null)
+        {
+            context.Discounts.Add(new DiscountEntity
+            {
+                Name = "Rasprodaja polovnih kartica",
+                Percent = 15,
+                ProductId = product.Id,
+                StartsAtUtc = today.AddDays(-1)
+            });
+        }
+
+        // Without a product and a category the discount is for the whole shop.
+        context.Discounts.Add(new DiscountEntity
+        {
+            Name = "Black Friday",
+            Percent = 20,
+            StartsAtUtc = today.AddDays(-30),
+            EndsAtUtc = today.AddDays(-27)
+        });
+
+        context.Discounts.Add(new DiscountEntity
+        {
+            Name = "Otkazana akcija",
+            Percent = 50,
+            StartsAtUtc = today.AddDays(-1),
+            IsActive = false
+        });
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: discounts added.");
     }
 
     /// <summary>

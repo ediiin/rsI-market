@@ -14,6 +14,7 @@ public interface IAppDbContext
     DbSet<ProductSpecificationEntity> ProductSpecifications { get; }
     DbSet<TagEntity> Tags { get; }
     DbSet<ProductTagEntity> ProductTags { get; }
+    DbSet<DiscountEntity> Discounts { get; }
     DbSet<MarketUserEntity> Users { get; }
     DbSet<RefreshTokenEntity> RefreshTokens { get; }
     DbSet<PasswordResetTokenEntity> PasswordResetTokens { get; }

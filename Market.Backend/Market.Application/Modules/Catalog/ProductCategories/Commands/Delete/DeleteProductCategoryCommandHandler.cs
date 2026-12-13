@@ -35,6 +35,12 @@ public class DeleteProductCategoryCommandHandler(IAppDbContext context, IAppCurr
                 $"Kategorija {category.Name} se ne može obrisati jer ima podkategorije. " +
                 "Prvo obrišite podkategorije ili ih premjestite u drugu kategoriju.");
 
+        // Discounts of this category are deleted too, otherwise they would point to a deleted category.
+        var discounts = await context.Discounts
+            .Where(x => x.CategoryId == category.Id)
+            .ToListAsync(cancellationToken);
+
+        context.Discounts.RemoveRange(discounts);
         context.ProductCategories.Remove(category);
         await context.SaveChangesAsync(cancellationToken);
 
