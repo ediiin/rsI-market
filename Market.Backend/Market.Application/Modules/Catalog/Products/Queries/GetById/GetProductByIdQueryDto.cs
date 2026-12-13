@@ -21,6 +21,10 @@ public class GetProductByIdQueryDto
     public required ProductPlatform? Platform { get; init; }
     public required int WarrantyMonths { get; init; }
 
+    /// <summary>Average rating (1-5, not rounded) or null when there are no reviews.</summary>
+    public required double? AverageRating { get; init; }
+    public required int ReviewCount { get; init; }
+
     /// <summary>Image gallery: main image first, then in the order they were added.</summary>
     public required List<GetProductByIdQueryImageDto> Images { get; init; }
 

@@ -62,7 +62,10 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 Condition = x.Condition,
                 ConditionGrade = x.ConditionGrade,
                 Platform = x.Platform,
-                WarrantyMonths = x.WarrantyMonths
+                WarrantyMonths = x.WarrantyMonths,
+                // Calculated by the database; the cast to double? gives null (not an error) without reviews.
+                AverageRating = x.Reviews.Average(r => (double?)r.Rating),
+                ReviewCount = x.Reviews.Count()
             });
 
         return await PageResult<ListProductsQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);

@@ -33,6 +33,9 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                 ConditionGrade = x.ConditionGrade,
                 Platform = x.Platform,
                 WarrantyMonths = x.WarrantyMonths,
+                // Calculated by the database; the cast to double? gives null (not an error) without reviews.
+                AverageRating = x.Reviews.Average(r => (double?)r.Rating),
+                ReviewCount = x.Reviews.Count(),
                 Images = x.Images
                     .OrderByDescending(i => i.IsMain)
                     .ThenBy(i => i.Id)

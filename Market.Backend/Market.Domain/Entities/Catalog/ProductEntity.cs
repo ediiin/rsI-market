@@ -97,6 +97,11 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public IReadOnlyCollection<ProductTagEntity> ProductTags { get; private set; } = new List<ProductTagEntity>();
 
+    /// <summary>
+    /// Reviews of this product. The average rating is calculated from them in the queries.
+    /// </summary>
+    public IReadOnlyCollection<ReviewEntity> Reviews { get; private set; } = new List<ReviewEntity>();
+
     // Many-to-many: Users who favorited this product
     public ICollection<UserProductFavoriteEntity> FavoritedByUsers { get; private set; } = new List<UserProductFavoriteEntity>();
 
