@@ -12,6 +12,7 @@ public interface IAppDbContext
     DbSet<StockMovementEntity> StockMovements { get; }
     DbSet<ProductImageEntity> ProductImages { get; }
     DbSet<ProductSpecificationEntity> ProductSpecifications { get; }
+    DbSet<ProductVariantEntity> ProductVariants { get; }
     DbSet<TagEntity> Tags { get; }
     DbSet<ProductTagEntity> ProductTags { get; }
     DbSet<DiscountEntity> Discounts { get; }

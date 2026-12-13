@@ -17,6 +17,7 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
 
         // Null for a visitor who is not logged in: then the product is not a favorite.
         var userId = currentUser.UserId;
+        var isAdmin = currentUser.IsAdmin;
 
         var dto = await q
             .Select(x => new GetProductByIdQueryDto
@@ -57,6 +58,19 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                         Id = s.Id,
                         Name = s.Name,
                         Value = s.Value
+                    })
+                    .ToList(),
+                // Disabled options are visible only to the administrator, who can enable them again.
+                Variants = x.Variants
+                    .Where(v => isAdmin || v.IsEnabled)
+                    .OrderBy(v => v.Id)
+                    .Select(v => new GetProductByIdQueryVariantDto
+                    {
+                        Id = v.Id,
+                        Name = v.Name,
+                        Sku = v.Sku,
+                        Price = v.Price,
+                        IsEnabled = v.IsEnabled
                     })
                     .ToList(),
                 // Through the join table to the tag itself: the client gets the tag id, not the link id.
