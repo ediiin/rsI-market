@@ -13,6 +13,7 @@ public partial class DatabaseContext : DbContext, IAppDbContext
     public DbSet<ProductImageEntity> ProductImages => Set<ProductImageEntity>();
     public DbSet<ProductSpecificationEntity> ProductSpecifications => Set<ProductSpecificationEntity>();
     public DbSet<ProductVariantEntity> ProductVariants => Set<ProductVariantEntity>();
+    public DbSet<ProductVariantAttributeEntity> ProductVariantAttributes => Set<ProductVariantAttributeEntity>();
     public DbSet<TagEntity> Tags => Set<TagEntity>();
     public DbSet<ProductTagEntity> ProductTags => Set<ProductTagEntity>();
     public DbSet<DiscountEntity> Discounts => Set<DiscountEntity>();

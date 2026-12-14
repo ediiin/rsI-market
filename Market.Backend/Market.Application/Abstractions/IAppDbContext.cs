@@ -13,6 +13,7 @@ public interface IAppDbContext
     DbSet<ProductImageEntity> ProductImages { get; }
     DbSet<ProductSpecificationEntity> ProductSpecifications { get; }
     DbSet<ProductVariantEntity> ProductVariants { get; }
+    DbSet<ProductVariantAttributeEntity> ProductVariantAttributes { get; }
     DbSet<TagEntity> Tags { get; }
     DbSet<ProductTagEntity> ProductTags { get; }
     DbSet<DiscountEntity> Discounts { get; }

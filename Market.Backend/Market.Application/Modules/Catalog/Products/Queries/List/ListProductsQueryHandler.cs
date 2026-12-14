@@ -10,6 +10,7 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
 
         // Null for a visitor who is not logged in: then no product is a favorite.
         var userId = currentUser.UserId;
+        var isAdmin = currentUser.IsAdmin;
 
         // Visitors and customers see only what can be ordered: enabled products in enabled categories.
         // The administrator sees everything (the admin product list also shows disabled products).
@@ -45,6 +46,17 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
         foreach (var tagId in request.TagIds)
         {
             q = q.Where(x => x.ProductTags.Any(pt => pt.TagId == tagId));
+        }
+
+        // The validator guarantees that name and value come together.
+        if (!string.IsNullOrWhiteSpace(request.AttributeName) && !string.IsNullOrWhiteSpace(request.AttributeValue))
+        {
+            var attributeName = request.AttributeName.Trim().ToLower();
+            var attributeValue = request.AttributeValue.Trim().ToLower();
+
+            // One matching option is enough. Customers cannot choose a disabled option, so it does not count for them.
+            q = q.Where(x => x.Variants.Any(v => (isAdmin || v.IsEnabled)
+                && v.Attributes.Any(a => a.Name.ToLower() == attributeName && a.Value.ToLower() == attributeValue)));
         }
 
         // ThenBy(Id) makes the order stable (Name is not unique), so paging never skips or repeats rows.

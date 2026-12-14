@@ -40,8 +40,14 @@ public class DeleteProductCommandHandler(IAppDbContext context, IAppCurrentUser 
             .Where(x => x.ProductId == product.Id)
             .ToListAsync(cancellationToken);
 
+        // And the attributes of those options.
+        var variantAttributes = await context.ProductVariantAttributes
+            .Where(x => x.ProductVariant.ProductId == product.Id)
+            .ToListAsync(cancellationToken);
+
         context.Discounts.RemoveRange(discounts);
         context.UserProductFavorites.RemoveRange(favorites);
+        context.ProductVariantAttributes.RemoveRange(variantAttributes);
         context.ProductVariants.RemoveRange(variants);
         context.Products.Remove(product);
         await context.SaveChangesAsync(cancellationToken);

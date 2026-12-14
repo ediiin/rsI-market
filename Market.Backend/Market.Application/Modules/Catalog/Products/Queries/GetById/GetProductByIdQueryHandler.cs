@@ -70,7 +70,16 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                         Name = v.Name,
                         Sku = v.Sku,
                         Price = v.Price,
-                        IsEnabled = v.IsEnabled
+                        IsEnabled = v.IsEnabled,
+                        Attributes = v.Attributes
+                            .OrderBy(a => a.Id)
+                            .Select(a => new GetProductByIdQueryVariantAttributeDto
+                            {
+                                Id = a.Id,
+                                Name = a.Name,
+                                Value = a.Value
+                            })
+                            .ToList()
                     })
                     .ToList(),
                 // Through the join table to the tag itself: the client gets the tag id, not the link id.

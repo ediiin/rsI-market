@@ -16,4 +16,13 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 
     /// <summary>Only products that have all of these tags: <c>?tagIds=1&amp;tagIds=2</c>. (optional)</summary>
     public List<int> TagIds { get; init; } = [];
+
+    /// <summary>
+    /// Only products with an option that has this attribute: <c>?attributeName=Boja&amp;attributeValue=Crna</c>.
+    /// Name and value are always sent together. (optional)
+    /// </summary>
+    public string? AttributeName { get; init; }
+
+    /// <summary>Value of the attribute from <see cref="AttributeName"/>. (optional)</summary>
+    public string? AttributeValue { get; init; }
 }

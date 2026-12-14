@@ -12,6 +12,10 @@ using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Update;
 using Market.Application.Modules.Catalog.ProductTags.Commands.Create;
 using Market.Application.Modules.Catalog.ProductTags.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductVariantAttributes.Commands.Create;
+using Market.Application.Modules.Catalog.ProductVariantAttributes.Commands.Delete;
+using Market.Application.Modules.Catalog.ProductVariantAttributes.Commands.Update;
+using Market.Application.Modules.Catalog.ProductVariantAttributes.Queries.List;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Create;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Update;
@@ -67,6 +71,19 @@ public class ProductsController(ISender sender) : ControllerBase
     [HttpGet]
     [AllowAnonymous]
     public async Task<PageResult<ListProductsQueryDto>> List([FromQuery] ListProductsQuery query, CancellationToken ct)
+    {
+        var result = await sender.Send(query, ct);
+        return result;
+    }
+
+    /// <summary>
+    /// Option attributes that exist in the shop (e.g. Boja = Crna), each pair once. The client offers them
+    /// as filters for <c>GET /Products?attributeName=...&amp;attributeValue=...</c>.
+    /// </summary>
+    [HttpGet("variant-attributes")]
+    [AllowAnonymous]
+    public async Task<PageResult<ListProductVariantAttributesQueryDto>> ListVariantAttributes(
+        [FromQuery] ListProductVariantAttributesQuery query, CancellationToken ct)
     {
         var result = await sender.Send(query, ct);
         return result;
@@ -199,6 +216,47 @@ public class ProductsController(ISender sender) : ControllerBase
     public async Task DeleteVariant(int id, int variantId, CancellationToken ct)
     {
         await sender.Send(new DeleteProductVariantCommand { Id = variantId, ProductId = id }, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Adds an attribute (e.g. Boja = Crna) to one option of the product. Returns 201 with the attribute id.
+    /// </summary>
+    [HttpPost("{id:int}/variants/{variantId:int}/attributes")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task<ActionResult<int>> CreateVariantAttribute(
+        int id, int variantId, CreateProductVariantAttributeCommand command, CancellationToken ct)
+    {
+        // IDs from the route take precedence
+        command.ProductId = id;
+        command.VariantId = variantId;
+        int attributeId = await sender.Send(command, ct);
+
+        // A single attribute has no GET endpoint, so Location points to the product.
+        return CreatedAtAction(nameof(GetById), new { id }, new { id = attributeId });
+    }
+
+    /// <summary>
+    /// Changes one attribute of a product option.
+    /// </summary>
+    [HttpPut("{id:int}/variants/{variantId:int}/attributes/{attributeId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task UpdateVariantAttribute(
+        int id, int variantId, int attributeId, UpdateProductVariantAttributeCommand command, CancellationToken ct)
+    {
+        // IDs from the route take precedence
+        command.ProductId = id;
+        command.VariantId = variantId;
+        command.Id = attributeId;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpDelete("{id:int}/variants/{variantId:int}/attributes/{attributeId:int}")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task DeleteVariantAttribute(int id, int variantId, int attributeId, CancellationToken ct)
+    {
+        await sender.Send(new DeleteProductVariantAttributeCommand { Id = attributeId, VariantId = variantId, ProductId = id }, ct);
         // no return -> 204 No Content
     }
 

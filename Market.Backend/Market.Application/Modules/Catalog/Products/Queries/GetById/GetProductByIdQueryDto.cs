@@ -62,6 +62,16 @@ public class GetProductByIdQueryVariantDto
     public required string Sku { get; init; }
     public required decimal Price { get; init; }
     public required bool IsEnabled { get; init; }
+
+    /// <summary>Attributes of the option (e.g. Boja = Crna), in the order they were added.</summary>
+    public required List<GetProductByIdQueryVariantAttributeDto> Attributes { get; init; }
+}
+
+public class GetProductByIdQueryVariantAttributeDto
+{
+    public required int Id { get; init; }
+    public required string Name { get; init; }
+    public required string Value { get; init; }
 }
 
 public class GetProductByIdQueryTagDto
