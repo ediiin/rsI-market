@@ -293,6 +293,45 @@ namespace Market.Infrastructure.Migrations
                     b.ToTable("ProductTags", (string)null);
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductVariantAttributeEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int>("ProductVariantId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductVariantId", "Name")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("ProductVariantAttributes", (string)null);
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductVariantEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -1179,6 +1218,17 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Tag");
                 });
 
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductVariantAttributeEntity", b =>
+                {
+                    b.HasOne("Market.Domain.Entities.Catalog.ProductVariantEntity", "ProductVariant")
+                        .WithMany("Attributes")
+                        .HasForeignKey("ProductVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ProductVariant");
+                });
+
             modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductVariantEntity", b =>
                 {
                     b.HasOne("Market.Domain.Entities.Catalog.ProductEntity", "Product")
@@ -1359,6 +1409,11 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Specifications");
 
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductVariantEntity", b =>
+                {
+                    b.Navigation("Attributes");
                 });
 
             modelBuilder.Entity("Market.Domain.Entities.Catalog.ReviewEntity", b =>

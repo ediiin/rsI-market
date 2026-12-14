@@ -36,6 +36,7 @@ public static class DynamicDataSeeder
         await SeedProductsAsync(context);
         await SeedProductSpecificationsAsync(context);
         await SeedProductVariantsAsync(context);
+        await SeedProductVariantAttributesAsync(context);
         await SeedTagsAsync(context);
         await SeedDiscountsAsync(context);
         await SeedOrdersAsync(context);
@@ -695,6 +696,45 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: product variants added.");
+    }
+
+    /// <summary>
+    /// Attributes of the demo options, found by SKU. Runs only while there are no attributes.
+    /// </summary>
+    private static async Task SeedProductVariantAttributesAsync(DatabaseContext context)
+    {
+        if (await context.ProductVariantAttributes.AnyAsync())
+            return;
+
+        (string VariantSku, string Name, string Value)[] attributes =
+        [
+            ("IP15PM-256", "Memorija", "256 GB"),
+            ("IP15PM-512", "Memorija", "512 GB"),
+            ("IP15PM-1TB", "Memorija", "1 TB"),
+            ("K8PRO-BLACK", "Boja", "Crna"),
+            ("K8PRO-WHITE", "Boja", "Bijela")
+        ];
+
+        var variantIds = await context.ProductVariants
+            .ToDictionaryAsync(v => v.Sku, v => v.Id);
+
+        foreach (var attribute in attributes)
+        {
+            // A demo option could have been changed or deleted in an existing database.
+            if (!variantIds.TryGetValue(attribute.VariantSku, out var variantId))
+                continue;
+
+            context.ProductVariantAttributes.Add(new ProductVariantAttributeEntity
+            {
+                ProductVariantId = variantId,
+                Name = attribute.Name,
+                Value = attribute.Value
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: product variant attributes added.");
     }
 
     /// <summary>

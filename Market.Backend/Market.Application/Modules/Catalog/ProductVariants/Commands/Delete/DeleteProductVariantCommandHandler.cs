@@ -12,7 +12,13 @@ public sealed class DeleteProductVariantCommandHandler(IAppDbContext ctx)
         if (variant is null)
             throw new MarketNotFoundException($"Opcija (ID={request.Id}) proizvoda (ID={request.ProductId}) nije pronađena.");
 
+        // Attributes belong only to this option, so they are deleted with it.
+        var attributes = await ctx.ProductVariantAttributes
+            .Where(x => x.ProductVariantId == variant.Id)
+            .ToListAsync(ct);
+
         // Soft delete: the unique indexes skip deleted rows, so the same name and SKU can be used again later.
+        ctx.ProductVariantAttributes.RemoveRange(attributes);
         ctx.ProductVariants.Remove(variant);
         await ctx.SaveChangesAsync(ct);
 

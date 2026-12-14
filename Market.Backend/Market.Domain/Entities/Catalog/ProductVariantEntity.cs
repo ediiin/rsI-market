@@ -33,6 +33,11 @@ public class ProductVariantEntity : BaseEntity
     public bool IsEnabled { get; set; } = true;
 
     /// <summary>
+    /// What this option means, e.g. Boja = Crna. Used to filter products.
+    /// </summary>
+    public IReadOnlyCollection<ProductVariantAttributeEntity> Attributes { get; private set; } = new List<ProductVariantAttributeEntity>();
+
+    /// <summary>
     /// Single source of truth for technical/business constraints.
     /// Used in validators and EF configuration.
     /// </summary>
