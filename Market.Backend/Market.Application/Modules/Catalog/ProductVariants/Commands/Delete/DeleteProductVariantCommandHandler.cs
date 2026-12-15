@@ -5,12 +5,18 @@ public sealed class DeleteProductVariantCommandHandler(IAppDbContext ctx)
 {
     public async Task<Unit> Handle(DeleteProductVariantCommand request, CancellationToken ct)
     {
-        // Rule: the option must exist and belong to the product from the route → 404.
+        // Rule 1: the option must exist and belong to the product from the route → 404.
         var variant = await ctx.ProductVariants
             .FirstOrDefaultAsync(x => x.Id == request.Id && x.ProductId == request.ProductId, ct);
 
         if (variant is null)
             throw new MarketNotFoundException($"Opcija (ID={request.Id}) proizvoda (ID={request.ProductId}) nije pronađena.");
+
+        // Rule 2: an option with stock cannot be deleted, otherwise those pieces would belong to no option → 409.
+        if (variant.StockQuantity > 0)
+            throw new MarketBusinessRuleException("product.variant.hasStock",
+                $"Opcija \"{variant.Name}\" se ne može obrisati jer ima zalihu ({variant.StockQuantity}). " +
+                "Svedite zalihu na 0 ili onemogućite opciju.");
 
         // Attributes belong only to this option, so they are deleted with it.
         var attributes = await ctx.ProductVariantAttributes

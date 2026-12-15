@@ -97,6 +97,33 @@ public class StockMovementIntegrationTests
     }
 
     [Fact]
+    public async Task Post_WithVariant_UpdatesVariantAndTotal_AndHistoryShowsTheVariant()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var productId = await CreateProductAsync(admin, stock: 5);
+        var createVariant = await admin.PostAsJsonAsync($"/Products/{productId}/variants",
+            new { Name = "Crna", Sku = $"V-{Guid.NewGuid():N}", Price = 10m });
+        var variantId = (await createVariant.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var url = $"/Products/{productId}/stock-movements";
+
+        // Act
+        var restock = await admin.PostAsJsonAsync(url, new { VariantId = variantId, Type = StockMovementType.Restock, Quantity = 3 });
+        var withoutVariant = await admin.PostAsJsonAsync(url, new { Type = StockMovementType.Restock, Quantity = 3 });
+        var delete = await admin.DeleteAsync($"/Products/{productId}/variants/{variantId}");
+        var product = await admin.GetFromJsonAsync<GetProductByIdQueryDto>($"/Products/{productId}");
+        var history = await admin.GetFromJsonAsync<PageResult<ListStockMovementsQueryDto>>(url);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, restock.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, withoutVariant.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, delete.StatusCode);
+        Assert.Equal(8, product!.StockQuantity);
+        Assert.Equal(3, Assert.Single(product.Variants).StockQuantity);
+        Assert.Equal(["Crna", null], history!.Items.Select(x => x.VariantName)); // newest first, the initial stock has no option
+    }
+
+    [Fact]
     public async Task Put_Product_DoesNotChangeStock()
     {
         // Arrange

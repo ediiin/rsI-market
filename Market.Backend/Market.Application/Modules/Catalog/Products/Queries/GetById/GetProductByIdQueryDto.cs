@@ -63,6 +63,9 @@ public class GetProductByIdQueryVariantDto
     public required decimal Price { get; init; }
     public required bool IsEnabled { get; init; }
 
+    /// <summary>Stock of this option (already included in the product total).</summary>
+    public required int StockQuantity { get; init; }
+
     /// <summary>Attributes of the option (e.g. Boja = Crna), in the order they were added.</summary>
     public required List<GetProductByIdQueryVariantAttributeDto> Attributes { get; init; }
 }

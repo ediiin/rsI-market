@@ -37,6 +37,7 @@ public static class DynamicDataSeeder
         await SeedProductSpecificationsAsync(context);
         await SeedProductVariantsAsync(context);
         await SeedProductVariantAttributesAsync(context);
+        await SeedProductVariantStockAsync(context);
         await SeedTagsAsync(context);
         await SeedDiscountsAsync(context);
         await SeedOrdersAsync(context);
@@ -735,6 +736,67 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: product variant attributes added.");
+    }
+
+    /// <summary>
+    /// Splits the starting stock of the demo products between their options, the same way an administrator does it:
+    /// a correction removes unassigned pieces and another one adds them to the option, so the product total stays the same.
+    /// Runs only while no stock movement has an option.
+    /// </summary>
+    private static async Task SeedProductVariantStockAsync(DatabaseContext context)
+    {
+        if (await context.StockMovements.AnyAsync(m => m.ProductVariantId != null))
+            return;
+
+        (string VariantSku, int Quantity)[] stocks =
+        [
+            ("IP15PM-256", 10),
+            ("IP15PM-512", 8),
+            ("K8PRO-BLACK", 20),
+            ("K8PRO-WHITE", 15)
+        ];
+
+        var variants = await context.ProductVariants
+            .Include(v => v.Product)
+            .ToListAsync();
+
+        foreach (var stock in stocks)
+        {
+            // A demo option could have been changed or deleted in an existing database.
+            var variant = variants.FirstOrDefault(v => v.Sku == stock.VariantSku);
+            if (variant is null)
+                continue;
+
+            var total = variant.Product.StockQuantity;
+            var assigned = variants.Where(v => v.ProductId == variant.ProductId).Sum(v => v.StockQuantity);
+            if (total - assigned < stock.Quantity)
+                continue;
+
+            context.StockMovements.Add(new StockMovementEntity
+            {
+                ProductId = variant.ProductId,
+                Type = StockMovementType.Correction,
+                Quantity = -stock.Quantity,
+                StockAfter = total - stock.Quantity,
+                Note = "Raspoređivanje zalihe na opcije"
+            });
+
+            context.StockMovements.Add(new StockMovementEntity
+            {
+                ProductId = variant.ProductId,
+                ProductVariantId = variant.Id,
+                Type = StockMovementType.Correction,
+                Quantity = stock.Quantity,
+                StockAfter = total,
+                Note = "Raspoređivanje zalihe na opcije"
+            });
+
+            variant.StockQuantity = stock.Quantity;
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: product variant stock added.");
     }
 
     /// <summary>

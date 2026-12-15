@@ -8,6 +8,11 @@ public sealed class CreateStockMovementCommand : IRequest<int>
     [JsonIgnore]
     public int ProductId { get; set; }
 
+    /// <summary>
+    /// Option whose stock changes. Required when goods are added to a product that has options.
+    /// </summary>
+    public int? VariantId { get; set; }
+
     public StockMovementType Type { get; set; }
 
     /// <summary>

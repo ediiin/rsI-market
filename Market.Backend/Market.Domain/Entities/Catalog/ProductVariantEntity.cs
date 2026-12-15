@@ -28,6 +28,12 @@ public class ProductVariantEntity : BaseEntity
     public decimal Price { get; set; }
 
     /// <summary>
+    /// Current stock of this option. It is included in the total stock of the product
+    /// and changes only together with a stock movement.
+    /// </summary>
+    public int StockQuantity { get; set; }
+
+    /// <summary>
     /// Only enabled options are visible to customers.
     /// </summary>
     public bool IsEnabled { get; set; } = true;

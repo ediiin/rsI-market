@@ -71,6 +71,7 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                         Sku = v.Sku,
                         Price = v.Price,
                         IsEnabled = v.IsEnabled,
+                        StockQuantity = v.StockQuantity,
                         Attributes = v.Attributes
                             .OrderBy(a => a.Id)
                             .Select(a => new GetProductByIdQueryVariantAttributeDto
