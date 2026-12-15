@@ -28,5 +28,10 @@ public enum StockMovementType
     /// <summary>
     /// Manual fix after a stock count, damage or loss (positive or negative).
     /// </summary>
-    Correction = 5
+    Correction = 5,
+
+    /// <summary>
+    /// Returned to stock because a confirmed or paid order was cancelled (always positive).
+    /// </summary>
+    SaleCancelled = 6
 }

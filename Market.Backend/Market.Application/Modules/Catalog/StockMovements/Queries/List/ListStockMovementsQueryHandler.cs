@@ -28,6 +28,7 @@ public sealed class ListStockMovementsQueryHandler(IAppDbContext ctx)
                 Quantity = x.Quantity,
                 StockAfter = x.StockAfter,
                 VariantName = x.ProductVariant == null ? null : x.ProductVariant.Name,
+                OrderReferenceNumber = x.Order == null ? null : x.Order.ReferenceNumber,
                 Note = x.Note,
                 CreatedAtUtc = x.CreatedAtUtc,
                 CreatedByName = x.CreatedByUser == null ? null : x.CreatedByUser.Firstname + " " + x.CreatedByUser.Lastname

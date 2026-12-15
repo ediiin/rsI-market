@@ -9,7 +9,7 @@ public sealed class CreateStockMovementCommandValidator : AbstractValidator<Crea
         RuleFor(x => x.ProductId).GreaterThan(0);
         RuleFor(x => x.VariantId).GreaterThan(0).WithMessage("Id opcije mora biti pozitivan broj."); // null is skipped
 
-        // Initial, Sale and Buyback are created by the system (product create, orders, buyback), never by hand.
+        // Initial, Sale, SaleCancelled and Buyback are created by the system (product create, orders, buyback), never by hand.
         RuleFor(x => x.Type)
             .Must(t => t == StockMovementType.Restock || t == StockMovementType.Correction)
             .WithMessage("Ručno se može unijeti samo dopuna ili korekcija zalihe.");

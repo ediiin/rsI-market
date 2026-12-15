@@ -11,6 +11,9 @@ public sealed class ListStockMovementsQueryDto
 
     /// <summary>Name of the option whose stock changed, or null (no option, or the option was deleted).</summary>
     public required string? VariantName { get; init; }
+
+    /// <summary>Order that took or returned the stock, e.g. ORD-20261019-1A2B3C4D, or null.</summary>
+    public required string? OrderReferenceNumber { get; init; }
     public required string? Note { get; init; }
     public required DateTime CreatedAtUtc { get; init; }
 
