@@ -205,7 +205,7 @@ public class ProductVariantAttributeUnitTests
         await AddAttributeAsync(context, await AddVariantAsync(context, "BLACK"), "Boja", "Crna");
         await AddAttributeAsync(context, await AddVariantAsync(context, "BLACK-OFF", isEnabled: false), "Boja", "Crna");
         await AddAttributeAsync(context, await AddVariantAsync(context, "WHITE"), "Boja", "Bijela");
-        var handler = new ListProductsQueryHandler(context, new FakeCurrentUser(isAdmin));
+        var handler = new ListProductsQueryHandler(context, new FakeCurrentUser(isAdmin), TimeProvider.System);
 
         // Act
         var result = await handler.Handle(
@@ -224,7 +224,7 @@ public class ProductVariantAttributeUnitTests
         var variant = await AddVariantAsync(context, "A");
         await AddAttributeAsync(context, variant, "Boja", "Crna");
         await AddAttributeAsync(context, variant, "Okvir", "Bijela");
-        var handler = new ListProductsQueryHandler(context, new FakeCurrentUser(false));
+        var handler = new ListProductsQueryHandler(context, new FakeCurrentUser(false), TimeProvider.System);
 
         // Act
         var result = await handler.Handle(

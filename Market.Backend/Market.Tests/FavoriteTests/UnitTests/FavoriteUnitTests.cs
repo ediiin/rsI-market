@@ -137,7 +137,7 @@ public class FavoriteUnitTests
         await AddFavoriteAsync(context, UserId, newer.Id, daysAgo: 1);
         await AddFavoriteAsync(context, UserId, older.Id, daysAgo: 5);
         await AddFavoriteAsync(context, OtherUserId, foreign.Id);
-        var handler = new ListFavoritesQueryHandler(context, new FakeCurrentUser(UserId));
+        var handler = new ListFavoritesQueryHandler(context, new FakeCurrentUser(UserId), TimeProvider.System);
 
         // Act
         var result = await handler.Handle(new ListFavoritesQuery(), CancellationToken.None);
@@ -153,7 +153,7 @@ public class FavoriteUnitTests
         await using var context = GetInMemoryDbContext();
         var product = await AddProductAsync(context, "Miš");
         await AddFavoriteAsync(context, UserId, product.Id);
-        var handler = new ListFavoritesQueryHandler(context, new FakeCurrentUser(UserId));
+        var handler = new ListFavoritesQueryHandler(context, new FakeCurrentUser(UserId), TimeProvider.System);
 
         // Act
         product.IsEnabled = false;

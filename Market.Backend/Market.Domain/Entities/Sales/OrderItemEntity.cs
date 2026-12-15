@@ -49,7 +49,7 @@ public class OrderItemEntity : BaseEntity
     public required decimal? DiscountAmount { get; set; }
 
     /// <summary>
-    /// Discount percent to this item (optional).
+    /// Discount percent to this item, as a fraction: 0.15 = 15 % (optional).
     /// </summary>
     public required decimal? DiscountPercent { get; set; }
 

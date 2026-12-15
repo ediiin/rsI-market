@@ -2,7 +2,7 @@
 
 namespace Market.Application.Modules.Sales.Orders.Commands.Update;
 
-public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser)
+public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<UpdateOrderCommand, int>
 {
     public async Task<int> Handle(UpdateOrderCommand request, CancellationToken ct)
@@ -59,6 +59,7 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
 
         List<ProductEntity> products = await ctx.Products
             .Where(p => productIds.Contains(p.Id)) //<-- dorada nakon nastave za poboljsanje performansi: filtrirati samo proizvode koji su u request.Items
+            .Include(p => p.Category) // the main category is needed for discounts
             .AsNoTracking()
             .ToListAsync(ct);
 
@@ -67,8 +68,13 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
 
         #region Querying existing or create order items and calculate totals
 
-        // za demo svrhe, svi proizvodi imaju 5% popusta
-        decimal discountPercent = 0.05m;
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
+
+        // Discounts that apply at this moment. One query for all items.
+        List<DiscountEntity> activeDiscounts = await ctx.Discounts
+            .Where(d => d.IsActive && d.StartsAtUtc <= nowUtc && (d.EndsAtUtc == null || d.EndsAtUtc > nowUtc))
+            .AsNoTracking()
+            .ToListAsync(ct);
 
         foreach (var item in request.Items)
         {
@@ -93,9 +99,20 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
                     $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {product.StockQuantity}, traženo: {item.Quantity}).");
             }
 
+            // The biggest discount wins (same rule as in the product list); null when no discount applies.
+            // The result is stored on the item, so a later change of the discount does not change this order.
+            int? percent = activeDiscounts
+                .Where(d => (d.ProductId == null && d.CategoryId == null)
+                    || d.ProductId == product.Id
+                    || (d.CategoryId != null
+                        && (d.CategoryId == product.CategoryId || d.CategoryId == product.Category!.ParentCategoryId)))
+                .Max(d => (int?)d.Percent);
+
+            decimal? discountPercent = percent / 100m; // 15 -> 0.15, null stays null
+
             decimal subtotal = RoundMoney(product.Price * item.Quantity);
-            decimal discountAmount = RoundMoney(subtotal * discountPercent);
-            decimal total = RoundMoney(subtotal - discountAmount);
+            decimal? discountAmount = discountPercent is null ? null : RoundMoney(subtotal * discountPercent.Value);
+            decimal total = RoundMoney(subtotal - (discountAmount ?? 0m));
             OrderItemEntity? orderItem = null;
 
             //jel insert
