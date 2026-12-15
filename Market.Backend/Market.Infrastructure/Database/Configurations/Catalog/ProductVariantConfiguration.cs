@@ -14,6 +14,10 @@ public sealed class ProductVariantConfiguration : IEntityTypeConfiguration<Produ
             .IsRequired()
             .HasMaxLength(ProductVariantEntity.Constraints.SkuMaxLength);
 
+        // The same protection from simultaneous changes as for the product stock.
+        builder.Property(x => x.StockQuantity)
+            .IsConcurrencyToken();
+
         builder.HasOne(x => x.Product)
             .WithMany(x => x.Variants)
             .HasForeignKey(x => x.ProductId)

@@ -19,6 +19,7 @@ namespace Market.Infrastructure.Common;
 /// <item>MarketForbiddenException → 403 "auth.forbidden"</item>
 /// <item>MarketNotFoundException → 404 "entity.error"</item>
 /// <item>MarketConflictException / MarketBusinessRuleException → 409 "entity.error"</item>
+/// <item>DbUpdateConcurrencyException → 409 "database.concurrency"</item>
 /// <item>DbUpdateException → 409 "database.error"</item>
 /// <item>anything else → 500 "internal.error"</item>
 /// </list>
@@ -118,6 +119,12 @@ public sealed class MarketExceptionHandler(
             case MarketBusinessRuleException:
                 code = "entity.error";
                 message = ex.Message;
+                break;
+
+            // Must be before DbUpdateException, because it inherits from it.
+            case DbUpdateConcurrencyException:
+                code = "database.concurrency";
+                message = "Podatke je u međuvremenu promijenio neko drugi. Osvježite stranicu i pokušajte ponovo.";
                 break;
 
             case DbUpdateException:

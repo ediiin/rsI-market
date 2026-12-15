@@ -14,6 +14,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<OrderEntity>
             .Property(x => x.ReferenceNumber)
             .HasMaxLength(OrderEntity.Constraints.ReferenceMaxLength);
 
+        // Concurrency token: two users cannot change the status of the same order at the same time (409).
+        builder
+            .Property(x => x.Status)
+            .IsConcurrencyToken();
+
         builder
           .HasOne(x => x.MarketUser)
           .WithMany() // ako nemamo navigaciju, onda stavimo samo WithMany()

@@ -1,5 +1,6 @@
 using Market.Domain.Common;
 using Market.Domain.Entities.Identity;
+using Market.Domain.Entities.Sales;
 
 namespace Market.Domain.Entities.Catalog;
 
@@ -17,6 +18,12 @@ public class StockMovementEntity : BaseEntity
     /// </summary>
     public int? ProductVariantId { get; set; }
     public ProductVariantEntity? ProductVariant { get; set; }
+
+    /// <summary>
+    /// Order that took or returned the stock. (optional – only for Sale and SaleCancelled)
+    /// </summary>
+    public int? OrderId { get; set; }
+    public OrderEntity? Order { get; set; }
 
     public StockMovementType Type { get; set; }
 

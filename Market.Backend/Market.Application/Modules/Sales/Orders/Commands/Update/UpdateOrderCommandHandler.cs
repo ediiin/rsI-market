@@ -133,8 +133,7 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             decimal unitPrice = variant is null ? product.Price : variant.Price;
             int availableStock = variant is null ? product.StockQuantity : variant.StockQuantity;
 
-            // Stock is only checked, not reserved or decremented.
-            // Reservation/decrement is intentionally left for your own business flow (e.g. on Confirmed or Paid).
+            // Stock is only checked here. It is decreased when the order is confirmed (ChangeOrderStatusCommandHandler).
             if (item.Quantity > availableStock)
             {
                 throw new MarketBusinessRuleException("order.product.insufficientStock",

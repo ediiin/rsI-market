@@ -20,9 +20,12 @@ public class ProductConfiguration : IEntityTypeConfiguration<ProductEntity>
             .Property(x => x.Price)
             .HasPrecision(18, 2);
 
+        // Concurrency token: an UPDATE succeeds only if the stock is still the one we read.
+        // If somebody changed it in the meantime, EF throws DbUpdateConcurrencyException (409).
         builder
             .Property(x => x.StockQuantity)
-            .IsRequired();
+            .IsRequired()
+            .IsConcurrencyToken();
 
         builder
             .Property(x => x.ImageUrl)

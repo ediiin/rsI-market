@@ -1,7 +1,10 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
+using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using Market.Application.Modules.Sales.Orders.Queries.ListWithItems;
+using Market.Domain.Entities.Catalog;
+using Market.Domain.Entities.Sales;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -130,6 +133,28 @@ public class OrderIntegrationTests
         Assert.Equal("512 GB", item.VariantName);
         Assert.Equal(30m, item.UnitPrice);
         Assert.Equal("512 GB", Assert.Single(list!.Items.Single(x => x.Id == orderId).Items).VariantName);
+    }
+
+    [Fact]
+    public async Task Put_ChangeStatus_ConfirmAndCancel_AreInTheStockHistory()
+    {
+        // Arrange: the product has 10 pieces, the order takes 2
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var productId = await CreateProductAsync(admin, price: 10m);
+        var (orderId, _) = await CreateOrderAsync(admin, productId);
+        var order = await admin.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+
+        // Act
+        var confirm = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
+        var cancel = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Cancelled });
+        var history = await admin.GetFromJsonAsync<PageResult<ListStockMovementsQueryDto>>($"/Products/{productId}/stock-movements");
+
+        // Assert: newest first, the initial stock has no order
+        Assert.Equal(HttpStatusCode.NoContent, confirm.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        Assert.Equal([StockMovementType.SaleCancelled, StockMovementType.Sale, StockMovementType.Initial], history!.Items.Select(x => x.Type));
+        Assert.Equal([10, 8, 10], history.Items.Select(x => x.StockAfter));
+        Assert.Equal([order!.ReferenceNumber, order.ReferenceNumber, null], history.Items.Select(x => x.OrderReferenceNumber));
     }
 
     [Fact]
