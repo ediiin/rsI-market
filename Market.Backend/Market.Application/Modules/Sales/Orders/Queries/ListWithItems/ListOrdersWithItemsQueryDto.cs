@@ -27,6 +27,11 @@ public class ListOrdersWithItemsQueryDtoItem
 {
     public required int Id { get; set; }
     public required ListOrdersWithItemsQueryDtoItemProduct Product { get; set; }
+
+    /// <summary>Chosen option of the product, or null for a product without options.</summary>
+    public required int? VariantId { get; set; }
+    public required string? VariantName { get; set; }
+
     public required decimal Quantity { get; set; }
     public required decimal UnitPrice { get; set; }
     public required decimal Subtotal { get; set; }

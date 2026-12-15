@@ -18,6 +18,12 @@ public class OrderItemConfiguration : IEntityTypeConfiguration<OrderItemEntity>
           // so the same rule is also checked in DeleteProductCommandHandler.
           .OnDelete(DeleteBehavior.Restrict);
 
+        // Optional: int? in the entity. The same rule is also checked in DeleteProductVariantCommandHandler.
+        builder
+            .HasOne(x => x.ProductVariant)
+            .WithMany()
+            .HasForeignKey(x => x.ProductVariantId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder
             .HasOne(x => x.Order)

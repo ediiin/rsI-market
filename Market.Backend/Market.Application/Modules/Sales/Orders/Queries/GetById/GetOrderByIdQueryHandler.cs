@@ -41,6 +41,8 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                         ProductName = i.Product!.Name,
                         ProductCategoryName = i.Product!.Category!.Name
                     },
+                    VariantId = i.ProductVariantId,
+                    VariantName = i.ProductVariant == null ? null : i.ProductVariant.Name,
                     Quantity = i.Quantity,
                     UnitPrice = i.UnitPrice,
                     Subtotal = i.Subtotal,

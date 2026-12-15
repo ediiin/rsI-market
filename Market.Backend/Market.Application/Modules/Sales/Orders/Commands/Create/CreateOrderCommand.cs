@@ -10,5 +10,9 @@ public class CreateOrderCommand : IRequest<int>
 public class CreateOrderCommandItem
 {
     public int ProductId { get; set; }
+
+    /// <summary>Chosen option. Required when the product has options, otherwise null.</summary>
+    public int? VariantId { get; set; }
+
     public decimal Quantity { get; set; }
 }
