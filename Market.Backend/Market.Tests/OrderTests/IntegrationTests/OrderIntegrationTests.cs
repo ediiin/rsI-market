@@ -1,6 +1,7 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
+using Market.Application.Modules.Sales.Orders.Queries.ListWithItems;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -91,6 +92,44 @@ public class OrderIntegrationTests
         // Ticket 126: address and city of the user who placed the order (seeded admin)
         Assert.Equal("Maršala Tita 1", order.User.UserAddress);
         Assert.Equal("Sarajevo", order.User.UserCity);
+    }
+
+    [Fact]
+    public async Task Post_Order_ProductWithVariant_NeedsTheVariantAndReturnsIt()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var productId = await CreateProductAsync(admin, price: 10m);
+        var createVariant = await admin.PostAsJsonAsync($"/Products/{productId}/variants", new
+        {
+            Name = "512 GB", Sku = $"V-{Guid.NewGuid():N}", Price = 30m, IsEnabled = true
+        });
+        createVariant.EnsureSuccessStatusCode();
+        var variantId = (await createVariant.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var restock = await admin.PostAsJsonAsync($"/Products/{productId}/stock-movements", new { Type = 2, Quantity = 5, VariantId = variantId });
+        restock.EnsureSuccessStatusCode();
+
+        // Act
+        var withoutVariant = await admin.PostAsJsonAsync("/Orders", new
+        {
+            Items = new[] { new { ProductId = productId, Quantity = 1m } }
+        });
+        var withVariant = await admin.PostAsJsonAsync("/Orders", new
+        {
+            Items = new[] { new { ProductId = productId, VariantId = variantId, Quantity = 1m } }
+        });
+        var orderId = (await withVariant.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var details = await admin.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+        var list = await admin.GetFromJsonAsync<PageResult<ListOrdersWithItemsQueryDto>>("/Orders/with-items");
+
+        // Assert: the new order is the first one in the list (newest first)
+        Assert.Equal(HttpStatusCode.Conflict, withoutVariant.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, withVariant.StatusCode);
+        var item = Assert.Single(details!.Items);
+        Assert.Equal(variantId, item.VariantId);
+        Assert.Equal("512 GB", item.VariantName);
+        Assert.Equal(30m, item.UnitPrice);
+        Assert.Equal("512 GB", Assert.Single(list!.Items.Single(x => x.Id == orderId).Items).VariantName);
     }
 
     [Fact]

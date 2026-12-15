@@ -18,6 +18,16 @@ public sealed class DeleteProductVariantCommandHandler(IAppDbContext ctx)
                 $"Opcija \"{variant.Name}\" se ne može obrisati jer ima zalihu ({variant.StockQuantity}). " +
                 "Svedite zalihu na 0 ili onemogućite opciju.");
 
+        // Rule 3: an option that appears in orders must stay, otherwise the order would lose what the customer chose → 409.
+        // Soft delete never reaches the FK (Restrict), so the database cannot protect us here.
+        var isUsedInOrders = await ctx.OrderItems
+            .AnyAsync(x => x.ProductVariantId == variant.Id, ct);
+
+        if (isUsedInOrders)
+            throw new MarketBusinessRuleException("product.variant.usedInOrders",
+                $"Opcija \"{variant.Name}\" se ne može obrisati jer se nalazi u narudžbama. " +
+                "Umjesto brisanja, onemogućite opciju.");
+
         // Attributes belong only to this option, so they are deleted with it.
         var attributes = await ctx.ProductVariantAttributes
             .Where(x => x.ProductVariantId == variant.Id)

@@ -38,6 +38,12 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             .ToListAsync(ct);
 
         Dictionary<int, ProductEntity> productsMap = products.ToDictionary(x => x.Id);
+
+        // All options of those products, also the disabled ones. One query for all items.
+        List<ProductVariantEntity> variants = await ctx.ProductVariants
+            .Where(v => productIds.Contains(v.ProductId))
+            .AsNoTracking()
+            .ToListAsync(ct);
         #endregion
 
         #region Create order items and calculate totals
@@ -63,12 +69,48 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
                     $"Proizvod {product.Name} je onemogućen i ne može se naručiti.");
             }
 
+            // The catalog hides products of a disabled category, so they cannot be ordered either.
+            if (!product.Category!.IsEnabled)
+            {
+                throw new MarketBusinessRuleException("order.product.categoryDisabled",
+                    $"Proizvod {product.Name} se ne može naručiti jer je njegova kategorija onemogućena.");
+            }
+
+            // The chosen option; stays null for a product without options.
+            ProductVariantEntity? variant = null;
+
+            if (item.VariantId is not null)
+            {
+                variant = variants.FirstOrDefault(v => v.Id == item.VariantId && v.ProductId == product.Id);
+
+                // The option does not exist or belongs to another product.
+                if (variant is null)
+                {
+                    throw new MarketNotFoundException($"Opcija (ID={item.VariantId}) proizvoda {product.Name} nije pronađena.");
+                }
+
+                if (!variant.IsEnabled)
+                {
+                    throw new MarketBusinessRuleException("order.variant.disabled",
+                        $"Opcija \"{variant.Name}\" proizvoda {product.Name} je onemogućena i ne može se naručiti.");
+                }
+            }
+            else if (variants.Any(v => v.ProductId == product.Id))
+            {
+                throw new MarketBusinessRuleException("order.variant.required",
+                    $"Proizvod {product.Name} ima opcije, pa morate izabrati jednu.");
+            }
+
+            // With an option both the price and the stock come from the option.
+            decimal unitPrice = variant is null ? product.Price : variant.Price;
+            int availableStock = variant is null ? product.StockQuantity : variant.StockQuantity;
+
             // Stock is only checked, not reserved or decremented.
             // Reservation/decrement is intentionally left for your own business flow (e.g. on Confirmed or Paid).
-            if (item.Quantity > product.StockQuantity)
+            if (item.Quantity > availableStock)
             {
                 throw new MarketBusinessRuleException("order.product.insufficientStock",
-                    $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {product.StockQuantity}, traženo: {item.Quantity}).");
+                    $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {availableStock}, traženo: {item.Quantity}).");
             }
 
             // The biggest discount wins (same rule as in the product list); null when no discount applies.
@@ -82,7 +124,7 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
 
             decimal? discountPercent = percent / 100m; // 15 -> 0.15, null stays null
 
-            decimal subtotal = RoundMoney(product.Price * item.Quantity);
+            decimal subtotal = RoundMoney(unitPrice * item.Quantity);
             decimal? discountAmount = discountPercent is null ? null : RoundMoney(subtotal * discountPercent.Value);
             decimal total = RoundMoney(subtotal - (discountAmount ?? 0m));
 
@@ -90,8 +132,9 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             {
                 Order = order,
                 ProductId = item.ProductId,
+                ProductVariantId = item.VariantId,
                 Quantity = item.Quantity,
-                UnitPrice = product.Price,
+                UnitPrice = unitPrice,
                 Subtotal = subtotal,
                 DiscountPercent = discountPercent,
                 DiscountAmount = discountAmount,

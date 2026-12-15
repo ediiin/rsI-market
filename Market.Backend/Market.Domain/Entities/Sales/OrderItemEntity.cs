@@ -29,12 +29,22 @@ public class OrderItemEntity : BaseEntity
     public ProductEntity? Product { get; set; }
 
     /// <summary>
+    /// ID of the option the customer chose. (optional – null for a product without options)
+    /// </summary>
+    public int? ProductVariantId { get; set; }
+
+    /// <summary>
+    /// Associated product option. (optional)
+    /// </summary>
+    public ProductVariantEntity? ProductVariant { get; set; }
+
+    /// <summary>
     /// Quantity of the product ordered.
     /// </summary>
     public required decimal Quantity { get; set; }
 
     /// <summary>
-    /// Unit price of the product at the time of order.
+    /// Unit price of the product, or of the chosen option, at the time of order.
     /// </summary>
     public required decimal UnitPrice { get; set; }
 
