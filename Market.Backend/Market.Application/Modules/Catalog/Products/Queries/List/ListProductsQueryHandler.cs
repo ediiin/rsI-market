@@ -1,6 +1,6 @@
 ﻿namespace Market.Application.Modules.Catalog.Products.Queries.List;
 
-public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser currentUser)
+public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider)
         : IRequestHandler<ListProductsQuery, PageResult<ListProductsQueryDto>>
 {
     public async Task<PageResult<ListProductsQueryDto>> Handle(
@@ -11,6 +11,7 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
         // Null for a visitor who is not logged in: then no product is a favorite.
         var userId = currentUser.UserId;
         var isAdmin = currentUser.IsAdmin;
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         // Visitors and customers see only what can be ordered: enabled products in enabled categories.
         // The administrator sees everything (the admin product list also shows disabled products).
@@ -69,6 +70,18 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 IsEnabled = x.IsEnabled,
                 Description = x.Description,
                 Price = x.Price,
+                // The biggest discount that applies now: for this product, its category, its main category or the whole shop.
+                // "CategoryId != null" is needed: a main category has no parent, and EF treats null == null as true.
+                // The cast to int? gives null (not an error) when no discount applies.
+                DiscountPercent = ctx.Discounts
+                    .Where(d => d.IsActive
+                        && d.StartsAtUtc <= nowUtc
+                        && (d.EndsAtUtc == null || d.EndsAtUtc > nowUtc)
+                        && ((d.ProductId == null && d.CategoryId == null)
+                            || d.ProductId == x.Id
+                            || (d.CategoryId != null
+                                && (d.CategoryId == x.CategoryId || d.CategoryId == x.Category!.ParentCategoryId))))
+                    .Max(d => (int?)d.Percent) / 100m,
                 StockQuantity = x.StockQuantity,
                 CategoryName = x.Category!.Name,
                 ImageUrl = x.ImageUrl,

@@ -63,6 +63,13 @@ public class OrderIntegrationTests
         var secondProductId = await CreateProductAsync(admin, price: 25m);
         var (orderId, itemId) = await CreateOrderAsync(admin, firstProductId);
 
+        // 90 % is the biggest allowed discount, so a discount from another test cannot change the result.
+        var createDiscount = await admin.PostAsJsonAsync("/Discounts", new
+        {
+            Name = "Test popust", Percent = 90, ProductId = secondProductId, StartsAtUtc = DateTime.UtcNow.AddDays(-1)
+        });
+        createDiscount.EnsureSuccessStatusCode();
+
         // Act: the same item (Id), another product
         var response = await admin.PutAsJsonAsync($"/Orders/{orderId}", new
         {
@@ -70,15 +77,16 @@ public class OrderIntegrationTests
         });
         var order = await admin.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
 
-        // Assert: 2 × 25 = 50, minus the 5% demo discount
+        // Assert: 2 × 25 = 50, minus the 90 % discount of the new product
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var item = Assert.Single(order!.Items);
         Assert.Equal(itemId, item.Id);
         Assert.Equal(secondProductId, item.Product.ProductId);
         Assert.Equal(25m, item.UnitPrice);
         Assert.Equal(50m, item.Subtotal);
-        Assert.Equal(47.50m, item.Total);
-        Assert.Equal(47.50m, order.TotalAmount);
+        Assert.Equal(0.90m, item.DiscountPercent);
+        Assert.Equal(5m, item.Total);
+        Assert.Equal(5m, order.TotalAmount);
 
         // Ticket 126: address and city of the user who placed the order (seeded admin)
         Assert.Equal("Maršala Tita 1", order.User.UserAddress);

@@ -20,6 +20,15 @@ public sealed class GetCatalogHomeQueryDtoProduct
     public required string Name { get; init; }
     public required string? Description { get; init; }
     public required decimal Price { get; init; }
+
+    /// <summary>Biggest discount that applies now, as a fraction (0.15 = 15 %), or null without a discount.</summary>
+    public required decimal? DiscountPercent { get; init; }
+
+    /// <summary>
+    /// Price after the discount; equal to <see cref="Price"/> without one. Rounded the same way as in orders.
+    /// </summary>
+    public decimal FinalPrice => Price - Math.Round(Price * (DiscountPercent ?? 0m), 2, MidpointRounding.AwayFromZero);
+
     public required int CategoryId { get; init; }
     public required string CategoryName { get; init; }
 

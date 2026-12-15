@@ -1387,7 +1387,7 @@ public static class DynamicDataSeeder
             Quantity = quantity,
             UnitPrice = unitPrice,
             Subtotal = subtotal,
-            DiscountPercent = discountPercent > 0 ? discountPercent : null,
+            DiscountPercent = discountPercent > 0 ? discountPercent / 100 : null, // fraction, like in orders from the API
             DiscountAmount = discountAmount > 0 ? discountAmount : null,
             Total = total,
             Order = null, // EF sets the relationship when the item is added to OrderEntity.Items

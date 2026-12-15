@@ -43,6 +43,14 @@ public sealed class GetCatalogHomeQueryHandler(IAppDbContext ctx, TimeProvider t
                 Name = p.Name,
                 Description = p.Description,
                 Price = p.Price,
+                // Biggest active discount of the product, its category, its main category or the whole shop.
+                DiscountPercent = ctx.Discounts
+                    .Where(d => d.IsActive && d.StartsAtUtc <= nowUtc && (d.EndsAtUtc == null || d.EndsAtUtc > nowUtc)
+                        && ((d.ProductId == null && d.CategoryId == null)
+                            || d.ProductId == p.Id
+                            || (d.CategoryId != null
+                                && (d.CategoryId == p.CategoryId || d.CategoryId == p.Category!.ParentCategoryId))))
+                    .Max(d => (int?)d.Percent) / 100m,
                 CategoryId = p.CategoryId,
                 CategoryName = p.Category!.Name,
                 ImageUrl = p.ImageUrl

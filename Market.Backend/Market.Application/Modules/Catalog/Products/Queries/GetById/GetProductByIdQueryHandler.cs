@@ -1,6 +1,6 @@
 ﻿namespace Market.Application.Modules.Catalog.Products.Queries.GetById;
 
-public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser currentUser)
+public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<GetProductByIdQuery, GetProductByIdQueryDto>
 {
     public async Task<GetProductByIdQueryDto> Handle(GetProductByIdQuery request, CancellationToken cancellationToken)
@@ -18,6 +18,7 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
         // Null for a visitor who is not logged in: then the product is not a favorite.
         var userId = currentUser.UserId;
         var isAdmin = currentUser.IsAdmin;
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
 
         var dto = await q
             .Select(x => new GetProductByIdQueryDto
@@ -27,6 +28,18 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
                 IsEnabled = x.IsEnabled,
                 Description = x.Description,
                 Price = x.Price,
+                // The biggest discount that applies now: for this product, its category, its main category or the whole shop.
+                // "CategoryId != null" is needed: a main category has no parent, and EF treats null == null as true.
+                // The cast to int? gives null (not an error) when no discount applies.
+                DiscountPercent = context.Discounts
+                    .Where(d => d.IsActive
+                        && d.StartsAtUtc <= nowUtc
+                        && (d.EndsAtUtc == null || d.EndsAtUtc > nowUtc)
+                        && ((d.ProductId == null && d.CategoryId == null)
+                            || d.ProductId == x.Id
+                            || (d.CategoryId != null
+                                && (d.CategoryId == x.CategoryId || d.CategoryId == x.Category!.ParentCategoryId))))
+                    .Max(d => (int?)d.Percent) / 100m,
                 StockQuantity = x.StockQuantity,
                 CategoryName = x.Category!.Name,
                 CategoryId = x.CategoryId,
@@ -98,6 +111,13 @@ public class GetProductByIdQueryHandler(IAppDbContext context, IAppCurrentUser c
         if (dto == null)
         {
             throw new MarketNotFoundException($"Proizvod (ID={request.Id}) nije pronađen.");
+        }
+
+        // An option has its own price, but the discount is the one of the product.
+        foreach (var variant in dto.Variants)
+        {
+            variant.FinalPrice = variant.Price
+                - Math.Round(variant.Price * (dto.DiscountPercent ?? 0m), 2, MidpointRounding.AwayFromZero);
         }
 
         return dto;
