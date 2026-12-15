@@ -7,6 +7,7 @@ public sealed class CreateStockMovementCommandValidator : AbstractValidator<Crea
         // Only the request itself is checked here (no database access, see ValidationBehavior).
         // "Stock must not go below 0" needs the current stock, so the handler checks it (409).
         RuleFor(x => x.ProductId).GreaterThan(0);
+        RuleFor(x => x.VariantId).GreaterThan(0).WithMessage("Id opcije mora biti pozitivan broj."); // null is skipped
 
         // Initial, Sale and Buyback are created by the system (product create, orders, buyback), never by hand.
         RuleFor(x => x.Type)

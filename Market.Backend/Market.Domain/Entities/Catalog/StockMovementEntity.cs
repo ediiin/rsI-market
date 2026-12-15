@@ -12,6 +12,12 @@ public class StockMovementEntity : BaseEntity
     public int ProductId { get; set; }
     public ProductEntity Product { get; set; } = null!;
 
+    /// <summary>
+    /// Option whose stock changed. (optional – null for a product without options or for unassigned stock)
+    /// </summary>
+    public int? ProductVariantId { get; set; }
+    public ProductVariantEntity? ProductVariant { get; set; }
+
     public StockMovementType Type { get; set; }
 
     /// <summary>
@@ -20,7 +26,7 @@ public class StockMovementEntity : BaseEntity
     public int Quantity { get; set; }
 
     /// <summary>
-    /// Product stock right after this movement.
+    /// Total product stock right after this movement (also when only one option changed).
     /// </summary>
     public int StockAfter { get; set; }
 
