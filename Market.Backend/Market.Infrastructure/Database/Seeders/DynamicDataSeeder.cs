@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Finance;
 using Market.Domain.Entities.Sales;
@@ -46,6 +47,7 @@ public static class DynamicDataSeeder
         await SeedReviewsAsync(context);
         await SeedReviewReactionsAsync(context);
         await SeedFavoritesAsync(context);
+        await SeedBuybackAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
     }
@@ -1209,6 +1211,80 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: demo buyer added.");
+    }
+
+    /// <summary>
+    /// Three demo buyback requests in different statuses, without photos. Runs only while there are no requests.
+    /// </summary>
+    private static async Task SeedBuybackAsync(DatabaseContext context)
+    {
+        if (await context.BuybackRequests.AnyAsync())
+            return;
+
+        var nina = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[0]);
+        var iris = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[1]);
+        var azra = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[2]);
+        var employee = await context.Users.FirstOrDefaultAsync(x => x.Email == "employee@market.local");
+        var category = await context.ProductCategories.OrderBy(x => x.Id).FirstOrDefaultAsync(x => x.Name == "Periferija");
+
+        // The demo data could have been changed in an existing database.
+        if (nina is null || iris is null || azra is null || employee is null || category is null)
+            return;
+
+        var now = DateTime.UtcNow;
+
+        // 1. Waits for a review
+        var submitted = new BuybackRequestEntity
+        {
+            ReferenceNumber = "BUY-0001", MarketUserId = nina.Id, ProductCategoryId = category.Id,
+            DeviceName = "Logitech G Pro X", Brand = "Logitech", Description = "Slušalice korištene godinu dana, sve radi. Uz njih ide kutija.",
+            CustomerConditionGrade = 4, ExpectedPrice = 120m, Status = BuybackStatus.Submitted
+        };
+
+        // 2. The customer brings the item on the next working day after tomorrow at 9:00 UTC
+        var appointmentAt = now.Date.AddDays(2).AddHours(9);
+        while (appointmentAt.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+            appointmentAt = appointmentAt.AddDays(1);
+
+        var scheduled = new BuybackRequestEntity
+        {
+            ReferenceNumber = "BUY-0002", MarketUserId = iris.Id, ProductCategoryId = category.Id,
+            DeviceName = "PlayStation 5 DualSense", Brand = "Sony", Description = "Kontroler s manjom ogrebotinom, baterija dobra.",
+            CustomerConditionGrade = 3, ExpectedPrice = 70m, EstimatedPrice = 60m, Status = BuybackStatus.AppointmentScheduled,
+            Appointment = new AppointmentEntity { StartsAtUtc = appointmentAt, Status = AppointmentStatus.Scheduled }
+        };
+
+        // 3. Checked in the store, the customer decides about the offer
+        var appraised = new BuybackRequestEntity
+        {
+            ReferenceNumber = "BUY-0003", MarketUserId = azra.Id, ProductCategoryId = category.Id,
+            DeviceName = "Razer BlackWidow V3", Brand = "Razer", Description = "Mehanička tastatura, jedna tipka se teže pritišće.",
+            CustomerConditionGrade = 4, EstimatedPrice = 90m, Status = BuybackStatus.Appraised,
+            Appointment = new AppointmentEntity { StartsAtUtc = now.Date.AddDays(-1).AddHours(9), Status = AppointmentStatus.Completed },
+            Appraisal = new BuybackAppraisalEntity
+            {
+                AppraisedByUserId = employee.Id, ConditionGrade = 3, OfferedPrice = 80m,
+                Note = "Tipka Enter zapinje, ostalo je ispravno.", ValidUntilUtc = now.AddDays(6)
+            }
+        };
+
+        context.BuybackRequests.AddRange(submitted, scheduled, appraised);
+
+        context.BuybackStatusHistories.AddRange(
+            new BuybackStatusHistoryEntity { BuybackRequest = submitted, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddHours(-3), ChangedByUserId = nina.Id },
+
+            new BuybackStatusHistoryEntity { BuybackRequest = scheduled, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddDays(-2), ChangedByUserId = iris.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = scheduled, Status = BuybackStatus.PreApproved, ChangedAtUtc = now.AddDays(-1), ChangedByUserId = employee.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = scheduled, Status = BuybackStatus.AppointmentScheduled, ChangedAtUtc = now.AddHours(-5), ChangedByUserId = iris.Id },
+
+            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddDays(-6), ChangedByUserId = azra.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.PreApproved, ChangedAtUtc = now.AddDays(-5), ChangedByUserId = employee.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.AppointmentScheduled, ChangedAtUtc = now.AddDays(-4), ChangedByUserId = azra.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.Appraised, ChangedAtUtc = now.Date.AddDays(-1).AddHours(9).AddMinutes(20), ChangedByUserId = employee.Id });
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: buyback requests added.");
     }
 
     /// <summary>
