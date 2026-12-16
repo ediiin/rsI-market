@@ -1,9 +1,25 @@
-﻿namespace Market.Application.Modules.Sales.Orders.Commands.Create;
+﻿using Market.Domain.Entities.Sales;
+
+namespace Market.Application.Modules.Sales.Orders.Commands.Create;
 
 public sealed class CreateOrderCommandValidator : AbstractValidator<CreateOrderCommand>
 {
     public CreateOrderCommandValidator()
     {
+        RuleFor(x => x.DeliveryMethod)
+            .NotNull().WithMessage("Način dostave je obavezan.")
+            .IsInEnum().WithMessage("Način dostave nije ispravan.");
+
+        // Whether the address exists and belongs to the customer is checked in the handler.
+        RuleFor(x => x.AddressId)
+            .NotNull().WithMessage("Adresa je obavezna za kurirsku dostavu.")
+            .GreaterThan(0).WithMessage("Adresa nije ispravna.")
+            .When(x => x.DeliveryMethod == DeliveryMethodType.Courier);
+
+        RuleFor(x => x.AddressId)
+            .Null().WithMessage("Adresa se bira samo za kurirsku dostavu.")
+            .When(x => x.DeliveryMethod != DeliveryMethodType.Courier);
+
         RuleFor(x => x.Items)
             .NotEmpty().WithMessage("Narudžba mora imati bar jednu stavku.");
 

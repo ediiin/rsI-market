@@ -21,12 +21,17 @@ public enum OrderStatusType
     Paid = 3,
 
     /// <summary>
-    /// Order has been shipped or delivered.
+    /// Order has been delivered or picked up.
     /// </summary>
     Completed = 4,
 
     /// <summary>
     /// Order has been cancelled.
     /// </summary>
-    Cancelled = 5
+    Cancelled = 5,
+
+    /// <summary>
+    /// Order has been handed over to the courier (only for courier delivery, between Paid and Completed).
+    /// </summary>
+    Shipped = 6
 }

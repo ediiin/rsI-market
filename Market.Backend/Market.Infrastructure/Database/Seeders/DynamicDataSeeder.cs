@@ -40,6 +40,7 @@ public static class DynamicDataSeeder
         await SeedProductVariantStockAsync(context);
         await SeedTagsAsync(context);
         await SeedDiscountsAsync(context);
+        await SeedUserAddressesAsync(context);
         await SeedOrdersAsync(context);
         await SeedDemoBuyerAsync(context);
         await SeedReviewsAsync(context);
@@ -902,6 +903,39 @@ public static class DynamicDataSeeder
     }
 
     /// <summary>
+    /// One default address for every demo customer. Runs only while there are no addresses.
+    /// </summary>
+    private static async Task SeedUserAddressesAsync(DatabaseContext context)
+    {
+        if (await context.UserAddresses.AnyAsync())
+            return;
+
+        var customers = await context.Users
+            .Where(u => CustomerEmails.Contains(u.Email))
+            .ToListAsync();
+
+        foreach (var customer in customers)
+        {
+            context.UserAddresses.Add(new UserAddressEntity
+            {
+                MarketUserId = customer.Id,
+                Label = "Kuća",
+                RecipientName = $"{customer.Firstname} {customer.Lastname}",
+                Phone = "061 000 000",
+                Street = customer.Address ?? "Titova 1",
+                City = customer.City ?? "Sarajevo",
+                PostalCode = customer.City switch { "Mostar" => "88000", "Tuzla" => "75000", _ => "71000" },
+                Country = "Bosna i Hercegovina",
+                IsDefault = true
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: user addresses added.");
+    }
+
+    /// <summary>
     /// Kreira demo narudžbe (orders) sa order items.
     /// </summary>
     private static async Task SeedOrdersAsync(DatabaseContext context)
@@ -1084,6 +1118,35 @@ public static class DynamicDataSeeder
 
         orders.Add(order6);
 
+        var addresses = await context.UserAddresses
+            .Where(x => x.IsDefault)
+            .ToListAsync();
+
+        foreach (var order in orders)
+        {
+            var address = addresses.FirstOrDefault(x => x.MarketUserId == order.MarketUserId);
+
+            // ORD-0002 and ORD-0004 are picked up in the store, the others are delivered by a courier.
+            if (address is null || order.ReferenceNumber is "ORD-0002" or "ORD-0004")
+            {
+                order.DeliveryMethod = DeliveryMethodType.StorePickup;
+            }
+            else
+            {
+                order.DeliveryMethod = DeliveryMethodType.Courier;
+                order.DeliveryRecipientName = address.RecipientName;
+                order.DeliveryPhone = address.Phone;
+                order.DeliveryStreet = address.Street;
+                order.DeliveryCity = address.City;
+                order.DeliveryPostalCode = address.PostalCode;
+                order.DeliveryCountry = address.Country;
+                order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+                order.TotalAmount += order.DeliveryPrice;
+            }
+
+            AddStatusHistory(context, order);
+        }
+
         context.Orders.AddRange(orders);
         await context.SaveChangesAsync();
 
@@ -1126,7 +1189,7 @@ public static class DynamicDataSeeder
             var orderedAt = DateTime.UtcNow.AddDays(-12);
             var items = products.Select(x => CreateOrderItem(x, 1, 0m)).ToList();
 
-            context.Orders.Add(new OrderEntity
+            var order = new OrderEntity
             {
                 ReferenceNumber = "ORD-0007",
                 MarketUserId = 0, // EF sets the id from MarketUser when the new user is saved
@@ -1135,8 +1198,12 @@ public static class DynamicDataSeeder
                 PaidAtUtc = orderedAt.AddHours(1),
                 Status = OrderStatusType.Completed,
                 TotalAmount = items.Sum(x => x.Total),
+                DeliveryMethod = DeliveryMethodType.StorePickup,
                 Items = items
-            });
+            };
+
+            context.Orders.Add(order);
+            AddStatusHistory(context, order);
         }
 
         await context.SaveChangesAsync();
@@ -1364,6 +1431,56 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine($"✅ Dynamic seed: {rates.Count} approximate exchange rates added.");
+    }
+
+    /// <summary>
+    /// Adds the statuses a demo order had before its current one. The stock is not changed by demo orders.
+    /// </summary>
+    private static void AddStatusHistory(DatabaseContext context, OrderEntity order)
+    {
+        context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+        {
+            Order = order, Status = OrderStatusType.Draft, ChangedAtUtc = order.OrderedAtUtc
+        });
+
+        if (order.Status == OrderStatusType.Cancelled)
+        {
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Cancelled, ChangedAtUtc = order.OrderedAtUtc.AddHours(5), Note = "Kupac je odustao od kupovine."
+            });
+        }
+        else if (order.Status != OrderStatusType.Draft)
+        {
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Confirmed, ChangedAtUtc = order.OrderedAtUtc.AddMinutes(10)
+            });
+        }
+
+        if (order.PaidAtUtc is not null)
+        {
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Paid, ChangedAtUtc = order.PaidAtUtc.Value
+            });
+        }
+
+        if (order.Status == OrderStatusType.Completed)
+        {
+            if (order.DeliveryMethod == DeliveryMethodType.Courier)
+            {
+                context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+                {
+                    Order = order, Status = OrderStatusType.Shipped, ChangedAtUtc = order.OrderedAtUtc.AddDays(1), Note = "Paket je predan kuriru."
+                });
+            }
+
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Completed, ChangedAtUtc = order.OrderedAtUtc.AddDays(3)
+            });
+        }
     }
 
     /// <summary>

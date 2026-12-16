@@ -5,7 +5,8 @@ namespace Market.Application.Modules.Sales.Orders.Commands.Status;
 /// <summary>
 /// Handler for changing order status
 /// </summary>
-public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser currentUser) : IRequestHandler<ChangeOrderStatusCommand>
+public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser currentUser, TimeProvider timeProvider)
+    : IRequestHandler<ChangeOrderStatusCommand>
 {
     public async Task Handle(ChangeOrderStatusCommand request, CancellationToken ct)
     {
@@ -19,6 +20,29 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
 
         // Validate status transition
         ValidateStatusTransition(order.Status, request.NewStatus);
+
+        // An old draft can be without a delivery method.
+        if (request.NewStatus == OrderStatusType.Confirmed && order.DeliveryMethod is null)
+        {
+            throw new MarketBusinessRuleException("order.delivery.required",
+                $"Narudžba {order.ReferenceNumber} nema način dostave, pa ga prvo izaberite.");
+        }
+
+        // Only a courier order is shipped...
+        if (request.NewStatus == OrderStatusType.Shipped && order.DeliveryMethod != DeliveryMethodType.Courier)
+        {
+            throw new MarketBusinessRuleException("order.status.notCourier",
+                "Poslati se može samo narudžba s kurirskom dostavom.");
+        }
+
+        // ...and it cannot be completed before that.
+        if (request.NewStatus == OrderStatusType.Completed
+            && order.Status == OrderStatusType.Paid
+            && order.DeliveryMethod == DeliveryMethodType.Courier)
+        {
+            throw new MarketBusinessRuleException("order.status.notShipped",
+                "Narudžba s kurirskom dostavom mora biti poslana prije nego što se završi.");
+        }
 
         // Confirming takes the ordered quantities from the stock.
         if (request.NewStatus == OrderStatusType.Confirmed)
@@ -107,15 +131,25 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
         }
 
         // Update status
+        var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
         order.Status = request.NewStatus;
+
+        db.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+        {
+            OrderId = order.Id,
+            Status = request.NewStatus,
+            ChangedAtUtc = nowUtc,
+            Note = request.Note.TrimToNull(),
+            ChangedByUserId = currentUser.UserId
+        });
 
         // If marking as paid, set paid date
         if (request.NewStatus == OrderStatusType.Paid && !order.PaidAtUtc.HasValue)
         {
-            order.PaidAtUtc = DateTime.UtcNow;
+            order.PaidAtUtc = nowUtc;
         }
 
-        // One SaveChanges = one transaction: the status, the stock and the movements are saved together or not at all.
+        // One SaveChanges = one transaction: the status, its history, the stock and the movements are saved together or not at all.
         await db.SaveChangesAsync(ct);
     }
 
@@ -126,7 +160,8 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
         {
             { OrderStatusType.Draft, new[] { OrderStatusType.Confirmed, OrderStatusType.Cancelled } },
             { OrderStatusType.Confirmed, new[] { OrderStatusType.Paid, OrderStatusType.Cancelled } },
-            { OrderStatusType.Paid, new[] { OrderStatusType.Completed, OrderStatusType.Cancelled } },
+            { OrderStatusType.Paid, new[] { OrderStatusType.Shipped, OrderStatusType.Completed, OrderStatusType.Cancelled } },
+            { OrderStatusType.Shipped, new[] { OrderStatusType.Completed, OrderStatusType.Cancelled } }, // cancelled = the parcel came back
             { OrderStatusType.Completed, Array.Empty<OrderStatusType>() },
             { OrderStatusType.Cancelled, Array.Empty<OrderStatusType>() }
         };

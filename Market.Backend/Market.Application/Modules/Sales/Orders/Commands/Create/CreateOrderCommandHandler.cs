@@ -21,9 +21,42 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             OrderedAtUtc = nowUtc,
             Status = OrderStatusType.Draft,
             TotalAmount = 0m, //
-            Note = request.Note
+            Note = request.Note,
+            DeliveryMethod = request.DeliveryMethod
         };
         ctx.Orders.Add(order);
+
+        // The first row of the status history.
+        ctx.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+        {
+            Order = order,
+            Status = order.Status,
+            ChangedAtUtc = nowUtc,
+            ChangedByUserId = userId
+        });
+        #endregion
+
+        #region Set the delivery
+        if (request.DeliveryMethod == DeliveryMethodType.Courier)
+        {
+            // MarketUserId in the filter: nobody can order to an address of another customer.
+            var address = await ctx.UserAddresses
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == request.AddressId && x.MarketUserId == userId, ct)
+                ?? throw new MarketNotFoundException($"Adresa (ID={request.AddressId}) nije pronađena.");
+
+            // The address is copied, so a later change or delete does not change this order.
+            order.DeliveryRecipientName = address.RecipientName;
+            order.DeliveryPhone = address.Phone;
+            order.DeliveryStreet = address.Street;
+            order.DeliveryCity = address.City;
+            order.DeliveryPostalCode = address.PostalCode;
+            order.DeliveryCountry = address.Country;
+            order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+        }
+
+        // The total starts with the delivery price, the items are added below.
+        order.TotalAmount = order.DeliveryPrice;
         #endregion
 
         #region Load products from database and prepare a map

@@ -1,4 +1,6 @@
-﻿namespace Market.Application.Modules.Sales.Orders.Queries.GetById;
+﻿using Market.Domain.Entities.Sales;
+
+namespace Market.Application.Modules.Sales.Orders.Queries.GetById;
 
 public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser currentUser)
         : IRequestHandler<GetOrderByIdQuery, GetOrderByIdQueryDto>
@@ -31,6 +33,17 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 Status = x.Status,
                 TotalAmount = x.TotalAmount,
                 Note = x.Note,
+                DeliveryMethod = x.DeliveryMethod,
+                DeliveryPrice = x.DeliveryPrice,
+                DeliveryAddress = x.DeliveryMethod != DeliveryMethodType.Courier ? null : new GetByIdOrderQueryDtoAddress
+                {
+                    RecipientName = x.DeliveryRecipientName!,
+                    Phone = x.DeliveryPhone,
+                    Street = x.DeliveryStreet!,
+                    City = x.DeliveryCity!,
+                    PostalCode = x.DeliveryPostalCode!,
+                    Country = x.DeliveryCountry!
+                },
                 //"x.Items" ili "ctx.OrderItems.Where(x => x.OrderId == x.Id)"
                 Items = x.Items.Select(i => new GetByIdOrderQueryDtoItem
                 {
@@ -49,7 +62,19 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                     DiscountAmount = i.DiscountAmount,
                     DiscountPercent = i.DiscountPercent,
                     Total = i.Total
-                }).ToList()
+                }).ToList(),
+                StatusHistory = x.StatusHistory
+                    .OrderBy(h => h.ChangedAtUtc)
+                    .ThenBy(h => h.Id)
+                    .Select(h => new GetByIdOrderQueryDtoStatus
+                    {
+                        Status = h.Status,
+                        ChangedAtUtc = h.ChangedAtUtc,
+                        Note = h.Note,
+                        ChangedByName = !currentUser.IsAdmin || h.ChangedByUser == null
+                            ? null
+                            : h.ChangedByUser.Firstname + " " + h.ChangedByUser.Lastname
+                    }).ToList()
             }).FirstOrDefaultAsync(ct);
 
         if (dto == null)

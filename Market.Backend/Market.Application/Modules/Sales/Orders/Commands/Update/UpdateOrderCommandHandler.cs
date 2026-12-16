@@ -29,7 +29,43 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
                 $"Narudžba {order.ReferenceNumber} se ne može mijenjati jer nije u statusu Draft.");
 
         order.Note = request.Note;
-        order.TotalAmount = 0m;
+        #endregion
+
+        #region Set the delivery
+
+        // Without a delivery method in the request the delivery stays as it is.
+        if (request.DeliveryMethod == DeliveryMethodType.Courier)
+        {
+            // The address must belong to the customer of the order (the administrator can also change the order).
+            var address = await ctx.UserAddresses
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == request.AddressId && x.MarketUserId == order.MarketUserId, ct)
+                ?? throw new MarketNotFoundException($"Adresa (ID={request.AddressId}) nije pronađena.");
+
+            // The address is copied, so a later change or delete does not change this order.
+            order.DeliveryMethod = DeliveryMethodType.Courier;
+            order.DeliveryRecipientName = address.RecipientName;
+            order.DeliveryPhone = address.Phone;
+            order.DeliveryStreet = address.Street;
+            order.DeliveryCity = address.City;
+            order.DeliveryPostalCode = address.PostalCode;
+            order.DeliveryCountry = address.Country;
+            order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+        }
+        else if (request.DeliveryMethod == DeliveryMethodType.StorePickup)
+        {
+            order.DeliveryMethod = DeliveryMethodType.StorePickup;
+            order.DeliveryRecipientName = null;
+            order.DeliveryPhone = null;
+            order.DeliveryStreet = null;
+            order.DeliveryCity = null;
+            order.DeliveryPostalCode = null;
+            order.DeliveryCountry = null;
+            order.DeliveryPrice = 0m;
+        }
+
+        // The total starts with the delivery price, the items are added below.
+        order.TotalAmount = order.DeliveryPrice;
         #endregion
 
         #region Query existing order items
