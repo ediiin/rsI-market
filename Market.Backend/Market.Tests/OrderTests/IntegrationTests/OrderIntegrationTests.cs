@@ -2,6 +2,7 @@
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
+using Market.Application.Modules.Sales.Orders.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.ListWithItems;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Sales;
@@ -209,6 +210,62 @@ public class OrderIntegrationTests
         Assert.All(forCustomer.StatusHistory, x => Assert.Null(x.ChangedByName));
         Assert.Equal("Edin Alibegović", forAdmin!.StatusHistory[0].ChangedByName);
         Assert.Equal("Admin Market", forAdmin.StatusHistory[3].ChangedByName);
+    }
+
+    [Fact]
+    public async Task Employee_SeesAllOrdersAndChangesTheStatus_ButNotTheItems()
+    {
+        // Arrange: the order belongs to a customer
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var employee = await _factory.GetAuthenticatedClientAsync(
+            CustomWebApplicationFactory<Program>.EmployeeEmail, CustomWebApplicationFactory<Program>.EmployeePassword);
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var productId = await CreateProductAsync(admin, price: 10m);
+        var (orderId, itemId) = await CreateOrderAsync(customer, productId);
+
+        // Act
+        var update = await employee.PutAsJsonAsync($"/Orders/{orderId}", new
+        {
+            Items = new[] { new { Id = itemId, ProductId = productId, Quantity = 5m } }
+        });
+        var confirm = await employee.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 2 });
+        var details = await employee.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+        var list = await employee.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders");
+        var withItems = await employee.GetFromJsonAsync<PageResult<ListOrdersWithItemsQueryDto>>("/Orders/with-items");
+
+        // Assert: the new order is the first one in the lists (newest first)
+        Assert.Equal(HttpStatusCode.NotFound, update.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, confirm.StatusCode);
+        Assert.Equal(2m, Assert.Single(details!.Items).Quantity);
+        Assert.Equal("Employee Market", details.StatusHistory[1].ChangedByName);
+        Assert.Contains(list!.Items, x => x.Id == orderId);
+        Assert.Contains(withItems!.Items, x => x.Id == orderId);
+    }
+
+    [Theory]
+    [InlineData("nina.bijedic@email.com", "Customer123!")] // another customer
+    [InlineData("manager@market.local", "Manager123!")]    // the manager flag alone is not enough
+    public async Task NotStaff_CannotSeeOrChangeAnOrderOfAnotherCustomer(string email, string password)
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var other = await _factory.GetAuthenticatedClientAsync(email, password);
+        var (orderId, _) = await CreateOrderAsync(customer, await CreateProductAsync(admin, price: 10m));
+
+        // Act
+        var ownChange = await customer.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 5 });
+        var change = await other.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 2 });
+        var details = await other.GetAsync($"/Orders/{orderId}");
+        var list = await other.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders");
+        var withItems = await other.GetFromJsonAsync<PageResult<ListOrdersWithItemsQueryDto>>("/Orders/with-items");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, ownChange.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, change.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
+        Assert.DoesNotContain(list!.Items, x => x.Id == orderId);
+        Assert.DoesNotContain(withItems!.Items, x => x.Id == orderId);
     }
 
     [Fact]

@@ -52,7 +52,7 @@ public sealed class GetByIdOrderQueryDtoStatus
     public required DateTime ChangedAtUtc { get; set; }
     public required string? Note { get; set; }
 
-    /// <summary>"Firstname Lastname". Only for the administrator, always null for the customer.</summary>
+    /// <summary>"Firstname Lastname". Only for the staff (admin or employee), always null for the customer.</summary>
     public required string? ChangedByName { get; set; }
 }
 

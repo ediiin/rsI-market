@@ -10,9 +10,9 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
 {
     public async Task Handle(ChangeOrderStatusCommand request, CancellationToken ct)
     {
-        // Defense in depth: the endpoint is already protected by the "Admin" policy.
-        if (!currentUser.IsAdmin)
-            throw new MarketForbiddenException("Samo administrator može mijenjati status narudžbe.");
+        // Defense in depth: the endpoint is already protected by the "Employee" policy (admin or employee).
+        if (!currentUser.IsAdmin && !currentUser.IsEmployee)
+            throw new MarketForbiddenException("Samo administrator ili radnik može mijenjati status narudžbe.");
 
         var order = await db.Orders
             .FirstOrDefaultAsync(o => o.Id == request.Id, ct)

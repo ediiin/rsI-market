@@ -11,7 +11,8 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
         var q = ctx.Orders
             .Where(c => c.Id == request.Id);
 
-        if (!currentUser.IsAdmin)
+        // The staff sees all orders, a customer only their own.
+        if (!currentUser.IsAdmin && !currentUser.IsEmployee)
         {
             q = q.Where(x => x.MarketUserId == currentUser.UserId);
         }
@@ -71,7 +72,7 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                         Status = h.Status,
                         ChangedAtUtc = h.ChangedAtUtc,
                         Note = h.Note,
-                        ChangedByName = !currentUser.IsAdmin || h.ChangedByUser == null
+                        ChangedByName = (!currentUser.IsAdmin && !currentUser.IsEmployee) || h.ChangedByUser == null
                             ? null
                             : h.ChangedByUser.Firstname + " " + h.ChangedByUser.Lastname
                     }).ToList()
