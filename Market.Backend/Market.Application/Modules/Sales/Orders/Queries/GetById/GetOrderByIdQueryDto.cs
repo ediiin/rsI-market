@@ -12,7 +12,20 @@ public sealed class GetOrderByIdQueryDto
     public required OrderStatusType Status { get; set; }
     public required decimal TotalAmount { get; set; }
     public required string? Note { get; set; }
+
+    /// <summary>1 = courier, 2 = store pickup, null = an old order without a delivery.</summary>
+    public required DeliveryMethodType? DeliveryMethod { get; set; }
+
+    /// <summary>Already included in <see cref="TotalAmount"/>.</summary>
+    public required decimal DeliveryPrice { get; set; }
+
+    /// <summary>Address at the time of order, or null when the order is not delivered by a courier.</summary>
+    public required GetByIdOrderQueryDtoAddress? DeliveryAddress { get; set; }
+
     public required List<GetByIdOrderQueryDtoItem> Items { get; set; }
+
+    /// <summary>All statuses of the order, oldest first.</summary>
+    public required List<GetByIdOrderQueryDtoStatus> StatusHistory { get; set; }
 
 }
 public sealed class GetByIdOrderQueryDtoUser
@@ -21,6 +34,26 @@ public sealed class GetByIdOrderQueryDtoUser
     public required string UserLastname { get; set; }
     public required string? UserAddress { get; set; }
     public required string? UserCity { get; set; }
+}
+
+public sealed class GetByIdOrderQueryDtoAddress
+{
+    public required string RecipientName { get; set; }
+    public required string? Phone { get; set; }
+    public required string Street { get; set; }
+    public required string City { get; set; }
+    public required string PostalCode { get; set; }
+    public required string Country { get; set; }
+}
+
+public sealed class GetByIdOrderQueryDtoStatus
+{
+    public required OrderStatusType Status { get; set; }
+    public required DateTime ChangedAtUtc { get; set; }
+    public required string? Note { get; set; }
+
+    /// <summary>"Firstname Lastname". Only for the administrator, always null for the customer.</summary>
+    public required string? ChangedByName { get; set; }
 }
 
 public class GetByIdOrderQueryDtoItem

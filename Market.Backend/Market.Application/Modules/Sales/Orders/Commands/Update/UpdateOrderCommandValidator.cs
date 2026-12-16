@@ -1,10 +1,26 @@
-﻿namespace Market.Application.Modules.Sales.Orders.Commands.Update;
+﻿using Market.Domain.Entities.Sales;
+
+namespace Market.Application.Modules.Sales.Orders.Commands.Update;
 
 public sealed class UpdateOrderCommandValidator : AbstractValidator<UpdateOrderCommand>
 {
     public UpdateOrderCommandValidator()
     {
         RuleFor(x => x.Id).GreaterThan(0);
+
+        // Null is allowed here: the delivery stays as it is.
+        RuleFor(x => x.DeliveryMethod)
+            .IsInEnum().WithMessage("Način dostave nije ispravan.");
+
+        // Whether the address exists and belongs to the customer is checked in the handler.
+        RuleFor(x => x.AddressId)
+            .NotNull().WithMessage("Adresa je obavezna za kurirsku dostavu.")
+            .GreaterThan(0).WithMessage("Adresa nije ispravna.")
+            .When(x => x.DeliveryMethod == DeliveryMethodType.Courier);
+
+        RuleFor(x => x.AddressId)
+            .Null().WithMessage("Adresa se bira samo za kurirsku dostavu.")
+            .When(x => x.DeliveryMethod != DeliveryMethodType.Courier);
 
         RuleFor(x => x.Items)
             .NotEmpty().WithMessage("Narudžba mora imati bar jednu stavku.");

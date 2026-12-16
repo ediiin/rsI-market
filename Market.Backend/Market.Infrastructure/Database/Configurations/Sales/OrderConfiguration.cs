@@ -19,6 +19,31 @@ public class OrderConfiguration : IEntityTypeConfiguration<OrderEntity>
             .Property(x => x.Status)
             .IsConcurrencyToken();
 
+        // The address is a copy of UserAddress, so the lengths are the same.
+        builder
+            .Property(x => x.DeliveryRecipientName)
+            .HasMaxLength(UserAddressEntity.Constraints.RecipientNameMaxLength);
+
+        builder
+            .Property(x => x.DeliveryPhone)
+            .HasMaxLength(UserAddressEntity.Constraints.PhoneMaxLength);
+
+        builder
+            .Property(x => x.DeliveryStreet)
+            .HasMaxLength(UserAddressEntity.Constraints.StreetMaxLength);
+
+        builder
+            .Property(x => x.DeliveryCity)
+            .HasMaxLength(UserAddressEntity.Constraints.CityMaxLength);
+
+        builder
+            .Property(x => x.DeliveryPostalCode)
+            .HasMaxLength(UserAddressEntity.Constraints.PostalCodeMaxLength);
+
+        builder
+            .Property(x => x.DeliveryCountry)
+            .HasMaxLength(UserAddressEntity.Constraints.CountryMaxLength);
+
         builder
           .HasOne(x => x.MarketUser)
           .WithMany() // ako nemamo navigaciju, onda stavimo samo WithMany()

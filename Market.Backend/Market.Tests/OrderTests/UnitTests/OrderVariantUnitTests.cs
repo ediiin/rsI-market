@@ -6,6 +6,7 @@ using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Identity;
+using Market.Domain.Entities.Sales;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.OrderTests.UnitTests;
@@ -259,6 +260,7 @@ public class OrderVariantUnitTests
         // Act
         var create = new CreateOrderCommandValidator().Validate(new CreateOrderCommand
         {
+            DeliveryMethod = DeliveryMethodType.StorePickup,
             Items =
             [
                 new CreateOrderCommandItem { ProductId = 1, VariantId = firstVariantId, Quantity = 1m },

@@ -49,6 +49,7 @@ public class OrderIntegrationTests
     {
         var response = await client.PostAsJsonAsync("/Orders", new
         {
+            DeliveryMethod = 2, // store pickup
             Items = new[] { new { ProductId = productId, Quantity = 2m } }
         });
         response.EnsureSuccessStatusCode();
@@ -115,10 +116,12 @@ public class OrderIntegrationTests
         // Act
         var withoutVariant = await admin.PostAsJsonAsync("/Orders", new
         {
+            DeliveryMethod = 2, // store pickup
             Items = new[] { new { ProductId = productId, Quantity = 1m } }
         });
         var withVariant = await admin.PostAsJsonAsync("/Orders", new
         {
+            DeliveryMethod = 2, // store pickup
             Items = new[] { new { ProductId = productId, VariantId = variantId, Quantity = 1m } }
         });
         var orderId = (await withVariant.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
@@ -155,6 +158,57 @@ public class OrderIntegrationTests
         Assert.Equal([StockMovementType.SaleCancelled, StockMovementType.Sale, StockMovementType.Initial], history!.Items.Select(x => x.Type));
         Assert.Equal([10, 8, 10], history.Items.Select(x => x.StockAfter));
         Assert.Equal([order!.ReferenceNumber, order.ReferenceNumber, null], history.Items.Select(x => x.OrderReferenceNumber));
+    }
+
+    [Fact]
+    public async Task CourierOrder_FromCreateToCompleted_KeepsTheAddressAndTheWholeHistory()
+    {
+        // Arrange: a customer with an address
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var productId = await CreateProductAsync(admin, price: 10m);
+        var createAddress = await customer.PostAsJsonAsync("/UserAddresses", new
+        {
+            Label = "Kuća", RecipientName = "Edin A.", Street = "Titova 1", City = "Mostar", PostalCode = "88000", Country = "BiH"
+        });
+        var addressId = (await createAddress.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var items = new[] { new { ProductId = productId, Quantity = 1m } };
+
+        // Act
+        var withoutDelivery = await customer.PostAsJsonAsync("/Orders", new { Items = items });
+        var withoutAddress = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, Items = items });
+        var foreignAddress = await admin.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, AddressId = addressId, Items = items });
+        var create = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, AddressId = addressId, Items = items });
+        var orderId = (await create.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var deleteAddress = await customer.DeleteAsync($"/UserAddresses/{addressId}");
+
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 2 });
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 3 });
+        var tooEarly = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 4 });
+        var shipped = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 6, Note = "Paket 123" });
+        var completed = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 4 });
+
+        var forCustomer = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+        var forAdmin = await admin.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, withoutDelivery.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutAddress.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreignAddress.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, deleteAddress.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, shipped.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, completed.StatusCode);
+
+        Assert.Equal("Titova 1", forCustomer!.DeliveryAddress!.Street);
+        Assert.Equal(10m, forCustomer.DeliveryPrice);
+        Assert.Equal(
+            [OrderStatusType.Draft, OrderStatusType.Confirmed, OrderStatusType.Paid, OrderStatusType.Shipped, OrderStatusType.Completed],
+            forCustomer.StatusHistory.Select(x => x.Status));
+        Assert.Equal("Paket 123", forCustomer.StatusHistory[3].Note);
+        Assert.All(forCustomer.StatusHistory, x => Assert.Null(x.ChangedByName));
+        Assert.Equal("Edin Alibegović", forAdmin!.StatusHistory[0].ChangedByName);
+        Assert.Equal("Admin Market", forAdmin.StatusHistory[3].ChangedByName);
     }
 
     [Fact]

@@ -55,7 +55,8 @@ public class OrderStockUnitTests
         await using var context = NewContext();
         var order = new OrderEntity
         {
-            ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 0m
+            ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 0m,
+            DeliveryMethod = DeliveryMethodType.StorePickup
         };
         context.Orders.Add(order);
 
@@ -74,7 +75,7 @@ public class OrderStockUnitTests
 
     private static Task ChangeStatusAsync(DatabaseContext context, int orderId, OrderStatusType status)
     {
-        return new ChangeOrderStatusCommandHandler(context, new FakeAdmin())
+        return new ChangeOrderStatusCommandHandler(context, new FakeAdmin(), new FakeTimeProvider())
             .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = status }, CancellationToken.None);
     }
 

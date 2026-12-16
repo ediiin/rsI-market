@@ -1,8 +1,16 @@
-﻿namespace Market.Application.Modules.Sales.Orders.Commands.Create;
+﻿using Market.Domain.Entities.Sales;
+
+namespace Market.Application.Modules.Sales.Orders.Commands.Create;
 
 public class CreateOrderCommand : IRequest<int>
 {
     public string? Note { get; set; }
+
+    /// <summary>1 = courier, 2 = store pickup. Required (nullable, so a missing value gives a clear error).</summary>
+    public DeliveryMethodType? DeliveryMethod { get; set; }
+
+    /// <summary>One of the customer's own addresses. Required for a courier, otherwise null.</summary>
+    public int? AddressId { get; set; }
 
     public List<CreateOrderCommandItem> Items { get; set; } = [];
 }
