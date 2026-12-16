@@ -3,6 +3,7 @@ using Market.API.Middleware;
 using Market.Application;
 using Market.Infrastructure;
 using Serilog;
+using System.Globalization;
 
 public partial class Program
 {
@@ -20,6 +21,10 @@ public partial class Program
         try
         {
             Log.Information("Starting Market API...");
+
+            // Numbers in form fields always use a dot, e.g. "120.50". Without this, a computer with
+            // Bosnian regional settings would read the dot as a thousands separator (12050).
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 
             //
             // 1) Standard builder (includes appsettings.json, appsettings.{ENV}.json,

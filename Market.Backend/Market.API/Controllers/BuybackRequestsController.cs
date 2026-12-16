@@ -1,0 +1,79 @@
+﻿using Market.Application.Modules.Buyback.BuybackRequests.Commands.Cancel;
+using Market.Application.Modules.Buyback.BuybackRequests.Commands.Create;
+using Market.Application.Modules.Buyback.BuybackRequests.Queries.GetById;
+using Market.Application.Modules.Buyback.BuybackRequests.Queries.List;
+
+namespace Market.API.Controllers;
+
+/// <summary>
+/// Buyback of used items. Every action needs a login (fallback policy);
+/// the handlers check whose request it is.
+/// </summary>
+[ApiController]
+[Route("[controller]")]
+public class BuybackRequestsController(ISender sender) : ControllerBase
+{
+    /// <summary>
+    /// Sends a request: <c>multipart/form-data</c> with the fields and 4 to 8 files named <c>photos</c>
+    /// (JPEG, PNG or WEBP, at most 2 MB each).
+    /// </summary>
+    [HttpPost]
+    [RequestSizeLimit(CreateBuybackRequestCommand.MaxRequestSizeBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = CreateBuybackRequestCommand.MaxRequestSizeBytes)]
+    public async Task<ActionResult<int>> Create(
+        [FromForm] int productCategoryId,
+        [FromForm] string? deviceName,
+        [FromForm] string? brand,
+        [FromForm] string? description,
+        [FromForm] int customerConditionGrade,
+        [FromForm] decimal? expectedPrice,
+        List<IFormFile>? photos,
+        CancellationToken ct)
+    {
+        // IFormFile stays in the API layer: the command gets plain bytes and the declared content type.
+        // Missing fields become empty values, so the validator returns the usual field errors.
+        var command = new CreateBuybackRequestCommand
+        {
+            ProductCategoryId = productCategoryId,
+            DeviceName = deviceName ?? string.Empty,
+            Brand = brand,
+            Description = description ?? string.Empty,
+            CustomerConditionGrade = customerConditionGrade,
+            ExpectedPrice = expectedPrice
+        };
+
+        foreach (var photo in photos ?? [])
+        {
+            using var buffer = new MemoryStream();
+            await photo.CopyToAsync(buffer, ct);
+            command.Photos.Add(new CreateBuybackRequestCommandPhoto { Content = buffer.ToArray(), ContentType = photo.ContentType });
+        }
+
+        int id = await sender.Send(command, ct);
+
+        return CreatedAtAction(nameof(GetById), new { id }, new { id });
+    }
+
+    [HttpPut("{id:int}/cancel")]
+    public async Task Cancel(int id, CancelBuybackRequestCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<GetBuybackRequestByIdQueryDto> GetById(int id, CancellationToken ct)
+    {
+        var dto = await sender.Send(new GetBuybackRequestByIdQuery { Id = id }, ct);
+        return dto; // if NotFoundException -> 404 via middleware
+    }
+
+    [HttpGet]
+    public async Task<PageResult<ListBuybackRequestsQueryDto>> List([FromQuery] ListBuybackRequestsQuery query, CancellationToken ct)
+    {
+        var result = await sender.Send(query, ct);
+        return result;
+    }
+}
