@@ -5,6 +5,7 @@ using Market.Application.Modules.Catalog.ProductCategories.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductCategories.Commands.Status.Disable;
 using Market.Application.Modules.Catalog.ProductCategories.Commands.Status.Enable;
 using Market.Application.Modules.Catalog.ProductCategories.Commands.Update;
+using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Catalog;
 using Microsoft.Extensions.Time.Testing;
 
@@ -126,6 +127,26 @@ public class ProductSubcategoryUnitTests
         await Assert.ThrowsAsync<MarketConflictException>(() => handler.Handle(
             new DeleteProductCategoryCommand { Id = main.Id }, CancellationToken.None));
         Assert.False(main.IsDeleted);
+    }
+
+    [Fact]
+    public async Task Delete_CategoryWithBuybackRequest_ThrowsConflict()
+    {
+        // Arrange
+        await using var context = GetInMemoryDbContext();
+        var category = new ProductCategoryEntity { Name = "Konzole", IsEnabled = true };
+        context.BuybackRequests.Add(new BuybackRequestEntity
+        {
+            ReferenceNumber = "BUY-TEST", MarketUserId = 1, ProductCategory = category, DeviceName = "PlayStation 5",
+            Description = "Ispravno", CustomerConditionGrade = 4, Status = BuybackStatus.Submitted
+        });
+        await context.SaveChangesAsync();
+        var handler = new DeleteProductCategoryCommandHandler(context, new FakeAdmin());
+
+        // Act + Assert
+        await Assert.ThrowsAsync<MarketConflictException>(() => handler.Handle(
+            new DeleteProductCategoryCommand { Id = category.Id }, CancellationToken.None));
+        Assert.False(category.IsDeleted);
     }
 
     [Fact]

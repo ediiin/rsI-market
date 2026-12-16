@@ -35,6 +35,15 @@ public class DeleteProductCategoryCommandHandler(IAppDbContext context, IAppCurr
                 $"Kategorija {category.Name} se ne može obrisati jer ima podkategorije. " +
                 "Prvo obrišite podkategorije ili ih premjestite u drugu kategoriju.");
 
+        // Rule: a category used in a buyback request cannot be deleted, the request would point to a deleted category.
+        var hasBuybackRequests = await context.BuybackRequests
+            .AnyAsync(x => x.ProductCategoryId == category.Id, cancellationToken);
+
+        if (hasBuybackRequests)
+            throw new MarketConflictException(
+                $"Kategorija {category.Name} se ne može obrisati jer postoje zahtjevi za otkup u njoj. " +
+                "Umjesto toga je onemogućite.");
+
         // Discounts of this category are deleted too, otherwise they would point to a deleted category.
         var discounts = await context.Discounts
             .Where(x => x.CategoryId == category.Id)

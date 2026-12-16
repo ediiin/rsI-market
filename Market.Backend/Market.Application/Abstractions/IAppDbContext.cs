@@ -1,4 +1,5 @@
-﻿using Market.Domain.Entities.Finance;
+﻿using Market.Domain.Entities.Buyback;
+using Market.Domain.Entities.Finance;
 using Market.Domain.Entities.Sales;
 
 namespace Market.Application.Abstractions;
@@ -32,6 +33,12 @@ public interface IAppDbContext
     DbSet<ExchangeRateEntity> ExchangeRates { get; }
 
     DbSet<UserAddressEntity> UserAddresses { get; }
+
+    DbSet<BuybackRequestEntity> BuybackRequests { get; }
+    DbSet<BuybackPhotoEntity> BuybackPhotos { get; }
+    DbSet<AppointmentEntity> Appointments { get; }
+    DbSet<BuybackAppraisalEntity> BuybackAppraisals { get; }
+    DbSet<BuybackStatusHistoryEntity> BuybackStatusHistories { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct);
 }
