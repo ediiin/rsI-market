@@ -13,6 +13,19 @@ public sealed class ListBuybackRequestsQueryHandler(IAppDbContext ctx, IAppCurre
             q = q.Where(x => x.MarketUserId == currentUser.UserId);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var searchTerm = request.Search.Trim().ToLower();
+            q = q.Where(x => x.ReferenceNumber.ToLower().Contains(searchTerm) || x.DeviceName.ToLower().Contains(searchTerm));
+        }
+
+        // A main category also includes its subcategories.
+        if (request.ProductCategoryId is not null)
+        {
+            q = q.Where(x => x.ProductCategoryId == request.ProductCategoryId
+                || x.ProductCategory.ParentCategoryId == request.ProductCategoryId);
+        }
+
         if (request.Status is not null)
         {
             q = q.Where(x => x.Status == request.Status);
