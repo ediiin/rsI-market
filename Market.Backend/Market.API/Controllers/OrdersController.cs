@@ -50,7 +50,7 @@ public class OrdersController(ISender sender) : ControllerBase
     }
 
     [HttpPut("{id:int}/change-status")]
-    [Authorize(Policy = PolicyNames.Admin)]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
     public async Task ChangeStatus(int id, [FromBody] ChangeOrderStatusCommand command, CancellationToken ct)
     {
         command.Id = id;

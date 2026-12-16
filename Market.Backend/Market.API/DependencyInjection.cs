@@ -110,7 +110,7 @@ public static class DependencyInjection
                 .RequireAuthenticatedUser()
                 .RequireClaim("is_admin", "true"));
 
-            // [Authorize(Policy = PolicyNames.Employee)] → admin or employee (e.g. stock changes in the shop)
+            // [Authorize(Policy = PolicyNames.Employee)] → admin or employee (e.g. stock changes and order statuses)
             o.AddPolicy(PolicyNames.Employee, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireAssertion(ctx =>

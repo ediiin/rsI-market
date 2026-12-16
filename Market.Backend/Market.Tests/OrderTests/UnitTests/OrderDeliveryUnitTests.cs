@@ -307,6 +307,26 @@ public class OrderDeliveryUnitTests
     }
 
     [Theory]
+    [InlineData(true, false, true)]   // admin
+    [InlineData(false, true, true)]   // employee
+    [InlineData(false, false, false)] // customer
+    public async Task ChangeStatus_OnlyStaffIsAllowed(bool isAdmin, bool isEmployee, bool allowed)
+    {
+        // Arrange: the handler is called directly, so the policy on the endpoint does not help here
+        var orderId = await CreateAsync(await AddProductAsync(), DeliveryMethodType.StorePickup);
+        await using var context = NewContext();
+        var handler = new ChangeOrderStatusCommandHandler(context, new FakeUser(CustomerId, isAdmin, isEmployee), _clock);
+
+        // Act
+        var ex = await Record.ExceptionAsync(() => handler.Handle(
+            new ChangeOrderStatusCommand { Id = orderId, NewStatus = OrderStatusType.Confirmed }, CancellationToken.None));
+
+        // Assert
+        Assert.Equal(allowed, ex is null);
+        Assert.True(allowed || ex is MarketForbiddenException);
+    }
+
+    [Theory]
     [InlineData(1, 5, true, true)]         // courier with an address
     [InlineData(1, null, false, false)]    // courier without an address
     [InlineData(1, 0, false, false)]       // 0 is not an id
@@ -351,13 +371,13 @@ public class OrderDeliveryUnitTests
         Assert.Equal(expected, result.IsValid);
     }
 
-    private sealed class FakeUser(int userId, bool isAdmin) : IAppCurrentUser
+    private sealed class FakeUser(int userId, bool isAdmin, bool isEmployee = false) : IAppCurrentUser
     {
         public int? UserId => userId;
         public string? Email => null;
         public bool IsAuthenticated => true;
         public bool IsAdmin => isAdmin;
         public bool IsManager => false;
-        public bool IsEmployee => false;
+        public bool IsEmployee => isEmployee;
     }
 }

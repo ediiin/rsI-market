@@ -8,7 +8,8 @@ public sealed class ListOrdersQueryHandler(IAppDbContext ctx, IAppCurrentUser cu
     {
         var q = ctx.Orders.AsNoTracking();
 
-        if (!currentUser.IsAdmin)
+        // The staff sees all orders, a customer only their own.
+        if (!currentUser.IsAdmin && !currentUser.IsEmployee)
         {
             q = q.Where(x => x.MarketUserId == currentUser.UserId);
         }
