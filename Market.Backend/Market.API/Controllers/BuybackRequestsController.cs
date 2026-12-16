@@ -1,7 +1,10 @@
 ﻿using Market.Application.Modules.Buyback.BuybackRequests.Commands.Cancel;
 using Market.Application.Modules.Buyback.BuybackRequests.Commands.Create;
+using Market.Application.Modules.Buyback.BuybackRequests.Commands.PreApprove;
+using Market.Application.Modules.Buyback.BuybackRequests.Commands.Reject;
 using Market.Application.Modules.Buyback.BuybackRequests.Queries.GetById;
 using Market.Application.Modules.Buyback.BuybackRequests.Queries.List;
+using Market.Shared.Constants;
 
 namespace Market.API.Controllers;
 
@@ -56,6 +59,26 @@ public class BuybackRequestsController(ISender sender) : ControllerBase
 
     [HttpPut("{id:int}/cancel")]
     public async Task Cancel(int id, CancelBuybackRequestCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpPut("{id:int}/pre-approve")]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
+    public async Task PreApprove(int id, PreApproveBuybackRequestCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpPut("{id:int}/reject")]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
+    public async Task Reject(int id, RejectBuybackRequestCommand command, CancellationToken ct)
     {
         // ID from the route takes precedence
         command.Id = id;

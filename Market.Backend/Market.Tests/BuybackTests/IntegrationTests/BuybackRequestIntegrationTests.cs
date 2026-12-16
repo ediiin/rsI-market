@@ -89,6 +89,33 @@ public class BuybackRequestIntegrationTests
     }
 
     [Fact]
+    public async Task Review_EmployeeApprovesSeededRequest_OnlyOnce()
+    {
+        // Arrange: BUY-0001 from the seeder waits for a review
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var employee = await _factory.GetAuthenticatedClientAsync(
+            CustomWebApplicationFactory<Program>.EmployeeEmail, CustomWebApplicationFactory<Program>.EmployeePassword);
+        var list = await employee.GetFromJsonAsync<PageResult<ListBuybackRequestsQueryDto>>("/BuybackRequests?search=buy-0001");
+        var id = Assert.Single(list!.Items).Id;
+
+        // Act
+        var byCustomer = await customer.PutAsJsonAsync($"/BuybackRequests/{id}/pre-approve", new { EstimatedPrice = 100 });
+        var withoutReason = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/reject", new { });
+        var approve = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/pre-approve", new { EstimatedPrice = 100, Note = "Ponesite i punjač" });
+        var rejectAfter = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/reject", new { Reason = "Predomislili smo se" });
+        var request = await employee.GetFromJsonAsync<GetBuybackRequestByIdQueryDto>($"/BuybackRequests/{id}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, byCustomer.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutReason.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, approve.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, rejectAfter.StatusCode);
+        Assert.Equal(BuybackStatus.PreApproved, request!.Status);
+        Assert.Equal(100m, request.EstimatedPrice);
+        Assert.Equal("Ponesite i punjač", request.StatusHistory[^1].Note);
+    }
+
+    [Fact]
     public async Task Post_ThreePhotos_ReturnsErrorOnPhotos()
     {
         // Arrange
