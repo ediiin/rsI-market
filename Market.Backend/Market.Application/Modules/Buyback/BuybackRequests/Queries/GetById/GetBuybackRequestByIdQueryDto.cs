@@ -28,7 +28,7 @@ public sealed class GetBuybackRequestByIdQueryDto
     /// <summary>Null until the customer schedules it.</summary>
     public required GetBuybackRequestByIdQueryDtoAppointment? Appointment { get; init; }
 
-    /// <summary>Null until the item is checked in the store.</summary>
+    /// <summary>Null until the request is completed in the store.</summary>
     public required GetBuybackRequestByIdQueryDtoAppraisal? Appraisal { get; init; }
 
     /// <summary>All statuses of the request, oldest first.</summary>
@@ -44,9 +44,9 @@ public sealed class GetBuybackRequestByIdQueryDtoAppointment
 public sealed class GetBuybackRequestByIdQueryDtoAppraisal
 {
     public required int ConditionGrade { get; init; }
-    public required decimal OfferedPrice { get; init; }
+    public required decimal FinalPrice { get; init; }
+    public required PayoutMethod PayoutMethod { get; init; }
     public required string? Note { get; init; }
-    public required DateTime ValidUntilUtc { get; init; }
 }
 
 public sealed class GetBuybackRequestByIdQueryDtoStatus

@@ -1,7 +1,9 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Buyback.Appointments.Queries.List;
 using Market.Application.Modules.Buyback.Appointments.Queries.ListFreeSlots;
+using Market.Application.Modules.Buyback.BuybackRequests.Queries.GetById;
 using Market.Application.Modules.Buyback.BuybackRequests.Queries.List;
+using Market.Domain.Entities.Buyback;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -18,7 +20,7 @@ public class AppointmentIntegrationTests
     }
 
     [Fact]
-    public async Task Customer_ChangesTimeOfSeededAppointment_EmployeeSeesIt()
+    public async Task Customer_ChangesTimeOfSeededAppointment_EmployeeSeesAndCompletesIt()
     {
         // Arrange: BUY-0002 from the seeder has an appointment
         var customer = await _factory.GetAuthenticatedClientAsync("iris.memic@email.com", "Customer123!");
@@ -38,6 +40,14 @@ public class AppointmentIntegrationTests
         var rejectByCustomer = await customer.PutAsJsonAsync($"/BuybackRequests/{id}/reject-after-appointment", new { Reason = "x" });
         var rejectTooEarly = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/reject-after-appointment", new { Reason = "Kupac nije došao" });
 
+        // Act: the customer comes earlier and sells the item
+        var body = new { ConditionGrade = 3, FinalPrice = 55.50m, PayoutMethod = 1, Note = "Baterija je dobra" };
+        var completeByCustomer = await customer.PutAsJsonAsync($"/BuybackRequests/{id}/complete", body);
+        var completeWithoutData = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/complete", new { });
+        var complete = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/complete", body);
+        var completeAgain = await employee.PutAsJsonAsync($"/BuybackRequests/{id}/complete", body);
+        var completed = await customer.GetFromJsonAsync<GetBuybackRequestByIdQueryDto>($"/BuybackRequests/{id}");
+
         // Assert
         Assert.Equal(HttpStatusCode.NoContent, schedule.StatusCode);
         Assert.DoesNotContain(after!, x => x.StartsAtUtc == newTime);
@@ -47,6 +57,14 @@ public class AppointmentIntegrationTests
         Assert.Equal(HttpStatusCode.Forbidden, listByCustomer.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, rejectByCustomer.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, rejectTooEarly.StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden, completeByCustomer.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, completeWithoutData.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, complete.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, completeAgain.StatusCode);
+        Assert.Equal(BuybackStatus.Completed, completed!.Status);
+        Assert.Equal(AppointmentStatus.Completed, completed.Appointment!.Status);
+        Assert.Equal(55.50m, completed.Appraisal!.FinalPrice);
     }
 
     [Fact]

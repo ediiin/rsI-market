@@ -25,23 +25,10 @@ public enum BuybackStatus
     /// </summary>
     AppointmentScheduled = 4,
 
-    /// <summary>
-    /// An employee checked the item in the store and offered a final price.
-    /// </summary>
-    Appraised = 5,
+    // 5, 6 and 7 are not used: the price is agreed in the store, so a separate offer is not needed.
 
     /// <summary>
-    /// The customer accepted the offered price and waits for the payout.
-    /// </summary>
-    Accepted = 6,
-
-    /// <summary>
-    /// The customer declined the offered price. (final)
-    /// </summary>
-    Declined = 7,
-
-    /// <summary>
-    /// The customer was paid, the item belongs to the shop.
+    /// The price was agreed in the store and the customer was paid; the item belongs to the shop.
     /// </summary>
     Completed = 8,
 
@@ -51,7 +38,7 @@ public enum BuybackStatus
     Listed = 9,
 
     /// <summary>
-    /// The customer gave up before the appraisal. (final)
+    /// The customer gave up before the item was sold to the shop. (final)
     /// </summary>
     Cancelled = 10
 }

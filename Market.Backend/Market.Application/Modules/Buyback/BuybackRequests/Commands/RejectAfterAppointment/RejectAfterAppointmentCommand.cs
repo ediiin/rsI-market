@@ -1,7 +1,8 @@
 ﻿namespace Market.Application.Modules.Buyback.BuybackRequests.Commands.RejectAfterAppointment;
 
 /// <summary>
-/// An employee closes a scheduled request: the customer did not come, or the item is not as described.
+/// An employee closes a scheduled request: the customer did not come,
+/// the item is not as described, or they did not agree on the price.
 /// The decision is final.
 /// </summary>
 public sealed class RejectAfterAppointmentCommand : IRequest<Unit>

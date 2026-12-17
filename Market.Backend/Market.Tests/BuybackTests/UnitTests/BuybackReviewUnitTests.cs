@@ -105,7 +105,7 @@ public class BuybackReviewUnitTests
     [InlineData(BuybackStatus.PreApproved)]
     [InlineData(BuybackStatus.Rejected)]
     [InlineData(BuybackStatus.AppointmentScheduled)]
-    [InlineData(BuybackStatus.Appraised)]
+    [InlineData(BuybackStatus.Completed)]
     [InlineData(BuybackStatus.Cancelled)]
     public async Task Review_NotSubmitted_Throws(BuybackStatus status)
     {

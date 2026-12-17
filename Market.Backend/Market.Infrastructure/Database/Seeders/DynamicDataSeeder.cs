@@ -1254,21 +1254,21 @@ public static class DynamicDataSeeder
             Appointment = new AppointmentEntity { StartsAtUtc = appointmentAt, Status = AppointmentStatus.Scheduled }
         };
 
-        // 3. Checked in the store, the customer decides about the offer
-        var appraised = new BuybackRequestEntity
+        // 3. Sold to the shop, not yet in the catalog
+        var completed = new BuybackRequestEntity
         {
             ReferenceNumber = "BUY-0003", MarketUserId = azra.Id, ProductCategoryId = category.Id,
             DeviceName = "Razer BlackWidow V3", Brand = "Razer", Description = "Mehanička tastatura, jedna tipka se teže pritišće.",
-            CustomerConditionGrade = 4, EstimatedPrice = 90m, Status = BuybackStatus.Appraised,
+            CustomerConditionGrade = 4, EstimatedPrice = 90m, Status = BuybackStatus.Completed,
             Appointment = new AppointmentEntity { StartsAtUtc = now.Date.AddDays(-1).AddHours(9), Status = AppointmentStatus.Completed },
             Appraisal = new BuybackAppraisalEntity
             {
-                AppraisedByUserId = employee.Id, ConditionGrade = 3, OfferedPrice = 80m,
-                Note = "Tipka Enter zapinje, ostalo je ispravno.", ValidUntilUtc = now.AddDays(6)
+                AppraisedByUserId = employee.Id, ConditionGrade = 3, FinalPrice = 80m,
+                PayoutMethod = PayoutMethod.Cash, Note = "Tipka Enter zapinje, ostalo je ispravno."
             }
         };
 
-        context.BuybackRequests.AddRange(submitted, scheduled, appraised);
+        context.BuybackRequests.AddRange(submitted, scheduled, completed);
 
         context.BuybackStatusHistories.AddRange(
             new BuybackStatusHistoryEntity { BuybackRequest = submitted, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddHours(-3), ChangedByUserId = nina.Id },
@@ -1277,10 +1277,10 @@ public static class DynamicDataSeeder
             new BuybackStatusHistoryEntity { BuybackRequest = scheduled, Status = BuybackStatus.PreApproved, ChangedAtUtc = now.AddDays(-1), ChangedByUserId = employee.Id },
             new BuybackStatusHistoryEntity { BuybackRequest = scheduled, Status = BuybackStatus.AppointmentScheduled, ChangedAtUtc = now.AddHours(-5), ChangedByUserId = iris.Id },
 
-            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddDays(-6), ChangedByUserId = azra.Id },
-            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.PreApproved, ChangedAtUtc = now.AddDays(-5), ChangedByUserId = employee.Id },
-            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.AppointmentScheduled, ChangedAtUtc = now.AddDays(-4), ChangedByUserId = azra.Id },
-            new BuybackStatusHistoryEntity { BuybackRequest = appraised, Status = BuybackStatus.Appraised, ChangedAtUtc = now.Date.AddDays(-1).AddHours(9).AddMinutes(20), ChangedByUserId = employee.Id });
+            new BuybackStatusHistoryEntity { BuybackRequest = completed, Status = BuybackStatus.Submitted, ChangedAtUtc = now.AddDays(-6), ChangedByUserId = azra.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = completed, Status = BuybackStatus.PreApproved, ChangedAtUtc = now.AddDays(-5), ChangedByUserId = employee.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = completed, Status = BuybackStatus.AppointmentScheduled, ChangedAtUtc = now.AddDays(-4), ChangedByUserId = azra.Id },
+            new BuybackStatusHistoryEntity { BuybackRequest = completed, Status = BuybackStatus.Completed, ChangedAtUtc = now.Date.AddDays(-1).AddHours(9).AddMinutes(20), ChangedByUserId = employee.Id });
 
         await context.SaveChangesAsync();
 
