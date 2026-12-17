@@ -8,6 +8,11 @@ public sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appointm
     {
         builder.ToTable("Appointments");
 
+        // If the time or the status was changed in the meantime, the save fails (409). Example: the customer
+        // chooses a new time at the same moment when an employee rejects the request.
+        builder.Property(x => x.StartsAtUtc).IsConcurrencyToken();
+        builder.Property(x => x.Status).IsConcurrencyToken();
+
         builder.HasOne(x => x.BuybackRequest)
             .WithOne(x => x.Appointment)
             .HasForeignKey<AppointmentEntity>(x => x.BuybackRequestId)
