@@ -18,9 +18,13 @@ public sealed class UpdateProductCommandHandler(IAppDbContext ctx)
 
         // Case-insensitive and the product itself is skipped; soft-deleted products are skipped by the global
         // query filter. The unique index stays as the last guard (DbUpdateException → 409).
+        // Only new products need a unique name: every used item is different, but two can have the same name.
         var name = request.Name.Trim();
         var normalized = name.ToLower();
-        if (await ctx.Products.AnyAsync(p => p.Id != request.Id && p.Name.ToLower() == normalized, ct))
+        if (request.Condition == ProductCondition.New
+            && await ctx.Products.AnyAsync(p => p.Id != request.Id
+                && p.Condition == ProductCondition.New
+                && p.Name.ToLower() == normalized, ct))
             throw new MarketConflictException("Proizvod sa ovim nazivom već postoji.");
 
         var sku = request.Sku.Trim();

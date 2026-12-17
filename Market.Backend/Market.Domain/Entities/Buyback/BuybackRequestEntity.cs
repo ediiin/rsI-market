@@ -77,6 +77,11 @@ public class BuybackRequestEntity : BaseEntity
     public BuybackAppraisalEntity? Appraisal { get; set; }
 
     /// <summary>
+    /// Used product in the catalog. (null until the item is listed)
+    /// </summary>
+    public ProductEntity? Product { get; set; }
+
+    /// <summary>
     /// Single source of truth for technical/business constraints.
     /// Used in validators and EF configuration.
     /// </summary>

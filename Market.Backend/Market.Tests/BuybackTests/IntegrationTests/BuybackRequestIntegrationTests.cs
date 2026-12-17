@@ -3,7 +3,9 @@ using Market.Application.Common;
 using Market.Application.Modules.Buyback.BuybackRequests.Queries.GetById;
 using Market.Application.Modules.Buyback.BuybackRequests.Queries.List;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
+using Market.Application.Modules.Catalog.Products.Queries.GetById;
 using Market.Domain.Entities.Buyback;
+using Market.Domain.Entities.Catalog;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Headers;
@@ -113,6 +115,62 @@ public class BuybackRequestIntegrationTests
         Assert.Equal(BuybackStatus.PreApproved, request!.Status);
         Assert.Equal(100m, request.EstimatedPrice);
         Assert.Equal("Ponesite i punjač", request.StatusHistory[^1].Note);
+    }
+
+    [Fact]
+    public async Task CreateProduct_FromSeededCompletedRequest_OnlyOnce()
+    {
+        // Arrange: BUY-0003 from the seeder is bought, but not yet in the catalog
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var employee = await _factory.GetAuthenticatedClientAsync(
+            CustomWebApplicationFactory<Program>.EmployeeEmail, CustomWebApplicationFactory<Program>.EmployeePassword);
+        var list = await employee.GetFromJsonAsync<PageResult<ListBuybackRequestsQueryDto>>("/BuybackRequests?search=buy-0003");
+        var id = Assert.Single(list!.Items).Id;
+        MultipartFormDataContent NewProductForm(int photoCount)
+        {
+            var form = new MultipartFormDataContent
+            {
+                { new StringContent("Razer BlackWidow V3"), "name" },
+                { new StringContent("119.90"), "price" },
+                { new StringContent("6"), "warrantyMonths" }
+            };
+            for (var i = 0; i < photoCount; i++)
+            {
+                var file = new ByteArrayContent(OnePixelPng);
+                file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+                form.Add(file, "photos", $"photo{i}.png");
+            }
+            return form;
+        }
+
+        // Act
+        var byCustomer = await customer.PostAsync($"/BuybackRequests/{id}/product", NewProductForm(1));
+        var withoutPhotos = await employee.PostAsync($"/BuybackRequests/{id}/product", NewProductForm(0));
+        var create = await employee.PostAsync($"/BuybackRequests/{id}/product", NewProductForm(2));
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var productId = (await create.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var createAgain = await employee.PostAsync($"/BuybackRequests/{id}/product", NewProductForm(1));
+        var product = await _factory.CreateClient().GetFromJsonAsync<GetProductByIdQueryDto>(create.Headers.Location);
+        var request = await employee.GetFromJsonAsync<GetBuybackRequestByIdQueryDto>($"/BuybackRequests/{id}");
+
+        // The photos are real files in wwwroot/uploads, so the test removes them.
+        var storage = _factory.Services.GetRequiredService<IFileStorage>();
+        foreach (var image in product!.Images)
+            await storage.DeleteAsync(image.ImageUrl);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Forbidden, byCustomer.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutPhotos.StatusCode);
+        Assert.Contains("Potrebno je od 1 do 8 slika.", await withoutPhotos.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Conflict, createAgain.StatusCode);
+        Assert.Equal(productId, product.Id);
+        Assert.Equal(119.90m, product.Price);
+        Assert.Equal("BUY-0003", product.Sku);
+        Assert.Equal(ProductCondition.Used, product.Condition);
+        Assert.Equal(1, product.StockQuantity);
+        Assert.Equal(2, product.Images.Count);
+        Assert.Equal(BuybackStatus.Listed, request!.Status);
+        Assert.Equal(productId, request.ProductId);
     }
 
     [Fact]

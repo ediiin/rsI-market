@@ -10,7 +10,9 @@ public sealed class CheckProductNameAvailabilityQueryHandler(IAppDbContext ctx)
         var normalized = request.Name.Trim().ToLower();
 
         var taken = await ctx.Products
-            .AnyAsync(p => p.Id != request.ExcludeId && p.Name.ToLower() == normalized, ct);
+            .AnyAsync(p => p.Id != request.ExcludeId
+                && p.Condition == ProductCondition.New
+                && p.Name.ToLower() == normalized, ct);
 
         return new CheckProductNameAvailabilityQueryDto { Available = !taken };
     }

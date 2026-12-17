@@ -31,6 +31,9 @@ public sealed class GetBuybackRequestByIdQueryDto
     /// <summary>Null until the request is completed in the store.</summary>
     public required GetBuybackRequestByIdQueryDtoAppraisal? Appraisal { get; init; }
 
+    /// <summary>Product in the catalog, or null until the item is listed.</summary>
+    public required int? ProductId { get; init; }
+
     /// <summary>All statuses of the request, oldest first.</summary>
     public required List<GetBuybackRequestByIdQueryDtoStatus> StatusHistory { get; init; }
 }

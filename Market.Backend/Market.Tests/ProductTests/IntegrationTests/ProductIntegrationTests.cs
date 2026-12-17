@@ -90,6 +90,41 @@ public class ProductIntegrationTests
     }
 
     [Fact]
+    public async Task Product_UsedItems_CanShareName_NewProductsCannot()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var name = $"Polovan {Guid.NewGuid():N}";
+        var categories = await admin.GetFromJsonAsync<PageResult<ListProductCategoriesQueryDto>>("/ProductCategories?onlyEnabled=true");
+        object Body(int condition) => new
+        {
+            Name = name, Sku = $"T-{Guid.NewGuid():N}", Price = 10m, CategoryId = categories!.Items[0].Id, IsEnabled = false,
+            Condition = condition, ConditionGrade = condition == 2 ? 4 : (int?)null
+        };
+
+        // Act: two used items, then a new product, all with the same name
+        var firstUsed = await admin.PostAsJsonAsync("/Products", Body(2));
+        var secondUsed = await admin.PostAsJsonAsync("/Products", Body(2));
+        var availableForNew = await admin.GetFromJsonAsync<CheckProductNameAvailabilityQueryDto>($"/Products/name-available?name={name}");
+        var firstNew = await admin.PostAsJsonAsync("/Products", Body(1));
+        var secondNew = await admin.PostAsJsonAsync("/Products", Body(1));
+
+        // Act: a used item cannot become a second new product with this name
+        var usedId = (await secondUsed.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
+        var editUsed = await admin.PutAsJsonAsync($"/Products/{usedId}", Body(2));
+        var usedToNew = await admin.PutAsJsonAsync($"/Products/{usedId}", Body(1));
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, firstUsed.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondUsed.StatusCode);
+        Assert.True(availableForNew!.Available);
+        Assert.Equal(HttpStatusCode.Created, firstNew.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, secondNew.StatusCode);
+        Assert.True(editUsed.IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, usedToNew.StatusCode);
+    }
+
+    [Fact]
     public async Task Put_Product_NameOfAnotherProduct_ShouldReturnConflict_ButOwnNameIsAllowed()
     {
         // Arrange

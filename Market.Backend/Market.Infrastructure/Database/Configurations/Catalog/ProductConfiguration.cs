@@ -46,15 +46,16 @@ public class ProductConfiguration : IEntityTypeConfiguration<ProductEntity>
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
 
-        // Product names are unique (the create/update handlers check it first and return 409;
+        // Names of new products are unique (the create/update handlers check it first and return 409;
         // this index is the last guard for two simultaneous requests).
+        // Used products ([Condition] = 2) are left out: every used item is different, but two can have the same name.
         // Unique only among non-deleted products: a soft-deleted product keeps its row,
         // and without the filter its name could never be used again.
         // The default SQL Server collation is case-insensitive, like the check in the handlers.
         builder
             .HasIndex(x => x.Name)
             .IsUnique()
-            .HasFilter("[IsDeleted] = 0");
+            .HasFilter("[IsDeleted] = 0 AND [Condition] = 1");
 
         builder
             .HasOne(x => x.Category)
@@ -64,5 +65,17 @@ public class ProductConfiguration : IEntityTypeConfiguration<ProductEntity>
             // Soft delete (IsDeleted = true) is an UPDATE and never reaches this FK rule,
             // so the same rule is also checked in DeleteProductCategoryCommandHandler.
             .OnDelete(DeleteBehavior.Restrict);
+
+        // One product per buyback request. Most products have no request, so NULL is left out of the index.
+        builder
+            .HasOne(x => x.SourceBuybackRequest)
+            .WithOne(x => x.Product)
+            .HasForeignKey<ProductEntity>(x => x.SourceBuybackRequestId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder
+            .HasIndex(x => x.SourceBuybackRequestId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [SourceBuybackRequestId] IS NOT NULL");
     }
 }
