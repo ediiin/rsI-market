@@ -11,7 +11,7 @@ public enum AppointmentStatus
     Scheduled = 1,
 
     /// <summary>
-    /// The customer came and the item was appraised.
+    /// The customer came and sold the item.
     /// </summary>
     Completed = 2,
 

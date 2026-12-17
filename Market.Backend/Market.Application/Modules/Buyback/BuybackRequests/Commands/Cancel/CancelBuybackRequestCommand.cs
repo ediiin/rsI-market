@@ -1,7 +1,7 @@
 ﻿namespace Market.Application.Modules.Buyback.BuybackRequests.Commands.Cancel;
 
 /// <summary>
-/// The customer gives up. Allowed only before the appraisal.
+/// The customer gives up. Allowed only before the item is sold to the shop.
 /// </summary>
 public sealed class CancelBuybackRequestCommand : IRequest<Unit>
 {

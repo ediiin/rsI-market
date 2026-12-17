@@ -13,7 +13,7 @@ namespace Market.Tests.BuybackTests.UnitTests;
 
 /// <summary>
 /// Customer side of the buyback: a request needs 4 to 8 real photos, a customer sees only their own requests
-/// and can cancel only before the appraisal.
+/// and can cancel only before the item is sold to the shop.
 /// </summary>
 public class BuybackRequestUnitTests
 {
@@ -221,9 +221,6 @@ public class BuybackRequestUnitTests
 
     [Theory]
     [InlineData(BuybackStatus.Rejected)]
-    [InlineData(BuybackStatus.Appraised)]
-    [InlineData(BuybackStatus.Accepted)]
-    [InlineData(BuybackStatus.Declined)]
     [InlineData(BuybackStatus.Completed)]
     [InlineData(BuybackStatus.Listed)]
     [InlineData(BuybackStatus.Cancelled)]

@@ -40,9 +40,9 @@ public sealed class GetBuybackRequestByIdQueryHandler(IAppDbContext ctx, IAppCur
                 Appraisal = x.Appraisal == null ? null : new GetBuybackRequestByIdQueryDtoAppraisal
                 {
                     ConditionGrade = x.Appraisal.ConditionGrade,
-                    OfferedPrice = x.Appraisal.OfferedPrice,
-                    Note = x.Appraisal.Note,
-                    ValidUntilUtc = x.Appraisal.ValidUntilUtc
+                    FinalPrice = x.Appraisal.FinalPrice,
+                    PayoutMethod = x.Appraisal.PayoutMethod,
+                    Note = x.Appraisal.Note
                 },
                 StatusHistory = x.StatusHistory
                     .OrderBy(h => h.ChangedAtUtc)

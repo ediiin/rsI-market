@@ -4,7 +4,7 @@ using Market.Domain.Entities.Identity;
 namespace Market.Domain.Entities.Buyback;
 
 /// <summary>
-/// Final check of the item in the store with the price offered to the customer. One per request.
+/// Check of the item in the store with the price agreed with the customer. One per request.
 /// </summary>
 public class BuybackAppraisalEntity : BaseEntity
 {
@@ -23,19 +23,16 @@ public class BuybackAppraisalEntity : BaseEntity
     public int ConditionGrade { get; set; }
 
     /// <summary>
-    /// Price the shop offers for the item.
+    /// Price agreed in the store and paid to the customer.
     /// </summary>
-    public decimal OfferedPrice { get; set; }
+    public decimal FinalPrice { get; set; }
+
+    public PayoutMethod PayoutMethod { get; set; }
 
     /// <summary>
     /// What was found at the check. (optional)
     /// </summary>
     public string? Note { get; set; }
-
-    /// <summary>
-    /// The customer can accept the offer until this moment (UTC).
-    /// </summary>
-    public DateTime ValidUntilUtc { get; set; }
 
     /// <summary>
     /// Single source of truth for technical/business constraints.

@@ -53,7 +53,7 @@ public class BuybackRequestEntity : BaseEntity
 
     /// <summary>
     /// Approximate price from the photos, set by the employee on PreApproved. (optional)
-    /// The final price is <see cref="BuybackAppraisalEntity.OfferedPrice"/>.
+    /// The final price is <see cref="BuybackAppraisalEntity.FinalPrice"/>.
     /// </summary>
     public decimal? EstimatedPrice { get; set; }
 
@@ -72,7 +72,7 @@ public class BuybackRequestEntity : BaseEntity
     public AppointmentEntity? Appointment { get; set; }
 
     /// <summary>
-    /// Final check and offer of the employee. (null until the item is appraised)
+    /// Check in the store and the agreed price. (null until the request is completed)
     /// </summary>
     public BuybackAppraisalEntity? Appraisal { get; set; }
 

@@ -207,7 +207,7 @@ public class AppointmentUnitTests
     [Theory]
     [InlineData(BuybackStatus.Submitted)]
     [InlineData(BuybackStatus.Rejected)]
-    [InlineData(BuybackStatus.Appraised)]
+    [InlineData(BuybackStatus.Completed)]
     [InlineData(BuybackStatus.Cancelled)]
     public async Task Schedule_WrongStatus_Throws(BuybackStatus status)
     {
@@ -258,7 +258,7 @@ public class AppointmentUnitTests
     [Theory]
     [InlineData(BuybackStatus.Submitted)]
     [InlineData(BuybackStatus.PreApproved)]
-    [InlineData(BuybackStatus.Appraised)]
+    [InlineData(BuybackStatus.Completed)]
     [InlineData(BuybackStatus.Cancelled)]
     public async Task RejectAfterAppointment_NotScheduled_Throws(BuybackStatus status)
     {
@@ -306,7 +306,7 @@ public class AppointmentUnitTests
     {
         // Arrange
         await AddRequestAsync(BuybackStatus.AppointmentScheduled, FridayAtTen.AddHours(2));
-        await AddRequestAsync(BuybackStatus.Appraised, FridayAtTen, AppointmentStatus.Completed);
+        await AddRequestAsync(BuybackStatus.Completed, FridayAtTen, AppointmentStatus.Completed);
         await AddRequestAsync(BuybackStatus.Cancelled, FridayAtTen.AddHours(1), AppointmentStatus.Cancelled);
         await AddRequestAsync(BuybackStatus.AppointmentScheduled, FridayAtTen.AddDays(3));
         await using var context = NewContext();

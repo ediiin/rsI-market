@@ -16,7 +16,7 @@ public sealed class CancelBuybackRequestCommandHandler(IAppDbContext ctx, IAppCu
             .FirstOrDefaultAsync(x => x.Id == request.Id && x.MarketUserId == userId, ct)
             ?? throw new MarketNotFoundException($"Zahtjev za otkup (ID={request.Id}) nije pronađen.");
 
-        // After the appraisal the customer can only accept or decline the offer.
+        // A completed request cannot be cancelled: the customer was paid and the item belongs to the shop.
         if (buybackRequest.Status != BuybackStatus.Submitted
             && buybackRequest.Status != BuybackStatus.PreApproved
             && buybackRequest.Status != BuybackStatus.AppointmentScheduled)

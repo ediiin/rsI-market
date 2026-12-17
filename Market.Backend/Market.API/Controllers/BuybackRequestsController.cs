@@ -1,4 +1,5 @@
 ﻿using Market.Application.Modules.Buyback.BuybackRequests.Commands.Cancel;
+using Market.Application.Modules.Buyback.BuybackRequests.Commands.Complete;
 using Market.Application.Modules.Buyback.BuybackRequests.Commands.Create;
 using Market.Application.Modules.Buyback.BuybackRequests.Commands.PreApprove;
 using Market.Application.Modules.Buyback.BuybackRequests.Commands.Reject;
@@ -101,11 +102,25 @@ public class BuybackRequestsController(ISender sender) : ControllerBase
     }
 
     /// <summary>
-    /// Rejects a scheduled request once the appointment has started: the customer did not come or the item is not as described.
+    /// Rejects a scheduled request once the appointment has started: the customer did not come,
+    /// the item is not as described, or they did not agree on the price.
     /// </summary>
     [HttpPut("{id:int}/reject-after-appointment")]
     [Authorize(Policy = PolicyNames.Employee)] // admin or employee
     public async Task RejectAfterAppointment(int id, RejectAfterAppointmentCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Completes a scheduled request in the store: the real condition, the agreed price and how the customer was paid.
+    /// </summary>
+    [HttpPut("{id:int}/complete")]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
+    public async Task Complete(int id, CompleteBuybackRequestCommand command, CancellationToken ct)
     {
         // ID from the route takes precedence
         command.Id = id;
