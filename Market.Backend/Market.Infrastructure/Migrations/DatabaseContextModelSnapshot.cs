@@ -397,6 +397,9 @@ namespace Market.Infrastructure.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int?>("SourceBuybackRequestId")
+                        .HasColumnType("int");
+
                     b.Property<int>("StockQuantity")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
@@ -410,11 +413,15 @@ namespace Market.Infrastructure.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasFilter("[IsDeleted] = 0 AND [Condition] = 1");
 
                     b.HasIndex("Sku")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("SourceBuybackRequestId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [SourceBuybackRequestId] IS NOT NULL");
 
                     b.ToTable("Products", (string)null);
                 });
@@ -1579,7 +1586,14 @@ namespace Market.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Market.Domain.Entities.Buyback.BuybackRequestEntity", "SourceBuybackRequest")
+                        .WithOne("Product")
+                        .HasForeignKey("Market.Domain.Entities.Catalog.ProductEntity", "SourceBuybackRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Category");
+
+                    b.Navigation("SourceBuybackRequest");
                 });
 
             modelBuilder.Entity("Market.Domain.Entities.Catalog.ProductImageEntity", b =>
@@ -1840,6 +1854,8 @@ namespace Market.Infrastructure.Migrations
                     b.Navigation("Appraisal");
 
                     b.Navigation("Photos");
+
+                    b.Navigation("Product");
 
                     b.Navigation("StatusHistory");
                 });

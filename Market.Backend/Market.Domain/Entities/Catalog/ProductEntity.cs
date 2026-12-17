@@ -1,4 +1,5 @@
 ﻿using Market.Domain.Common;
+using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Sales;
 
 namespace Market.Domain.Entities.Catalog;
@@ -9,7 +10,7 @@ namespace Market.Domain.Entities.Catalog;
 public class ProductEntity : BaseEntity
 {
     /// <summary>
-    /// Name of the product.
+    /// Name of the product. Unique among new products; used items can have the same name.
     /// </summary>
     public string Name { get; set; } = string.Empty;
 
@@ -80,6 +81,11 @@ public class ProductEntity : BaseEntity
     /// </summary>
     public int WarrantyMonths { get; set; }
 
+    /// <summary>
+    /// Buyback request the used item came from. (null for all other products)
+    /// </summary>
+    public int? SourceBuybackRequestId { get; set; }
+    public BuybackRequestEntity? SourceBuybackRequest { get; set; }
 
     /// <summary>
     /// Image gallery of the product (one of them is the main image).

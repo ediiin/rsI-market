@@ -44,6 +44,7 @@ public sealed class GetBuybackRequestByIdQueryHandler(IAppDbContext ctx, IAppCur
                     PayoutMethod = x.Appraisal.PayoutMethod,
                     Note = x.Appraisal.Note
                 },
+                ProductId = x.Product == null ? null : x.Product.Id,
                 StatusHistory = x.StatusHistory
                     .OrderBy(h => h.ChangedAtUtc)
                     .ThenBy(h => h.Id)
