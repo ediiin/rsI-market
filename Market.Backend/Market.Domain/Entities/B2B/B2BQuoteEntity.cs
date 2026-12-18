@@ -89,5 +89,15 @@ public class B2BQuoteEntity : BaseEntity
         public const decimal SmallDiscountPercent = 0.05m;
         public const decimal BigDiscountFromAmount = 2000m;
         public const decimal BigDiscountPercent = 0.10m;
+
+        /// <summary>
+        /// The biggest discount an employee can give on an item in the offer (0.30 = 30 %).
+        /// </summary>
+        public const decimal MaxOfferDiscountPercent = 0.30m;
+
+        /// <summary>
+        /// The longest time an offer can be valid, in days.
+        /// </summary>
+        public const int MaxOfferValidDays = 30;
     }
 }
