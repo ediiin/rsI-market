@@ -74,5 +74,20 @@ public class B2BQuoteEntity : BaseEntity
         public const int ContactPhoneMaxLength = 30;
 
         public const int NoteMaxLength = 1000;
+
+        public const int MaxItems = 50;
+
+        public const int MaxQuantityPerItem = 1000;
+
+        /// <summary>
+        /// Smallest total of regular prices for a request, the same as the first discount step.
+        /// </summary>
+        public const decimal MinimumAmount = 500m;
+
+        // Discount steps by the total of regular prices. Later they move to the shop settings.
+        public const decimal SmallDiscountFromAmount = 500m;
+        public const decimal SmallDiscountPercent = 0.05m;
+        public const decimal BigDiscountFromAmount = 2000m;
+        public const decimal BigDiscountPercent = 0.10m;
     }
 }
