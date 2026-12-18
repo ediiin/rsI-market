@@ -1,14 +1,17 @@
 ﻿using Market.Application.Modules.B2B.B2BQuotes.Commands.Cancel;
 using Market.Application.Modules.B2B.B2BQuotes.Commands.Create;
+using Market.Application.Modules.B2B.B2BQuotes.Commands.Offer;
+using Market.Application.Modules.B2B.B2BQuotes.Commands.Reject;
 using Market.Application.Modules.B2B.B2BQuotes.Queries.GetById;
 using Market.Application.Modules.B2B.B2BQuotes.Queries.List;
 using Market.Application.Modules.B2B.B2BQuotes.Queries.Preview;
+using Market.Shared.Constants;
 
 namespace Market.API.Controllers;
 
 /// <summary>
 /// B2B quotes for companies. Every action except the preview needs a login (fallback policy);
-/// the handlers check whose request it is.
+/// the handlers check whose request it is. Offer and reject are only for the staff.
 /// </summary>
 [ApiController]
 [Route("[controller]")]
@@ -35,6 +38,26 @@ public class B2BQuotesController(ISender sender) : ControllerBase
 
     [HttpPut("{id:int}/cancel")]
     public async Task Cancel(int id, CancelB2BQuoteCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpPut("{id:int}/offer")]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
+    public async Task Offer(int id, OfferB2BQuoteCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    [HttpPut("{id:int}/reject")]
+    [Authorize(Policy = PolicyNames.Employee)] // admin or employee
+    public async Task Reject(int id, RejectB2BQuoteCommand command, CancellationToken ct)
     {
         // ID from the route takes precedence
         command.Id = id;
