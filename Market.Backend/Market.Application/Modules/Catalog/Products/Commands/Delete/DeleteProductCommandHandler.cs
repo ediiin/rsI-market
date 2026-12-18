@@ -25,6 +25,15 @@ public class DeleteProductCommandHandler(IAppDbContext context, IAppCurrentUser 
                 $"Proizvod {product.Name} se ne može obrisati jer se nalazi u narudžbama. " +
                 "Umjesto brisanja, onemogućite proizvod.");
 
+        // The same for B2B quotes.
+        var isUsedInB2BQuotes = await context.B2BQuoteItems
+            .AnyAsync(x => x.ProductId == product.Id, cancellationToken);
+
+        if (isUsedInB2BQuotes)
+            throw new MarketConflictException(
+                $"Proizvod {product.Name} se ne može obrisati jer se nalazi u B2B zahtjevima. " +
+                "Umjesto brisanja, onemogućite proizvod.");
+
         // Discounts of this product are deleted too, otherwise they would point to a deleted product.
         var discounts = await context.Discounts
             .Where(x => x.ProductId == product.Id)

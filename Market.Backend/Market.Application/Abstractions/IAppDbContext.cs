@@ -1,4 +1,5 @@
-﻿using Market.Domain.Entities.Buyback;
+﻿using Market.Domain.Entities.B2B;
+using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Finance;
 using Market.Domain.Entities.Sales;
 
@@ -39,6 +40,10 @@ public interface IAppDbContext
     DbSet<AppointmentEntity> Appointments { get; }
     DbSet<BuybackAppraisalEntity> BuybackAppraisals { get; }
     DbSet<BuybackStatusHistoryEntity> BuybackStatusHistories { get; }
+
+    DbSet<B2BQuoteEntity> B2BQuotes { get; }
+    DbSet<B2BQuoteItemEntity> B2BQuoteItems { get; }
+    DbSet<B2BQuoteStatusHistoryEntity> B2BQuoteStatusHistories { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct);
 }

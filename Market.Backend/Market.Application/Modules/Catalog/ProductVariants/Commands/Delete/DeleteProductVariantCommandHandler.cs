@@ -28,6 +28,15 @@ public sealed class DeleteProductVariantCommandHandler(IAppDbContext ctx)
                 $"Opcija \"{variant.Name}\" se ne može obrisati jer se nalazi u narudžbama. " +
                 "Umjesto brisanja, onemogućite opciju.");
 
+        // Rule 4: the same for B2B quotes → 409.
+        var isUsedInB2BQuotes = await ctx.B2BQuoteItems
+            .AnyAsync(x => x.ProductVariantId == variant.Id, ct);
+
+        if (isUsedInB2BQuotes)
+            throw new MarketBusinessRuleException("product.variant.usedInB2BQuotes",
+                $"Opcija \"{variant.Name}\" se ne može obrisati jer se nalazi u B2B zahtjevima. " +
+                "Umjesto brisanja, onemogućite opciju.");
+
         // Attributes belong only to this option, so they are deleted with it.
         var attributes = await ctx.ProductVariantAttributes
             .Where(x => x.ProductVariantId == variant.Id)
