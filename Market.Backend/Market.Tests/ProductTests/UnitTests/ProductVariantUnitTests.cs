@@ -4,6 +4,7 @@ using Market.Application.Modules.Catalog.Products.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Create;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductVariants.Commands.Update;
+using Market.Domain.Entities.B2B;
 using Market.Domain.Entities.Catalog;
 using Microsoft.Extensions.Time.Testing;
 
@@ -196,6 +197,36 @@ public class ProductVariantUnitTests
 
         // Assert
         Assert.Equal(other.Id, (await context.ProductVariants.SingleAsync()).ProductId);
+    }
+
+    [Fact]
+    public async Task DeleteVariantOrProduct_UsedInB2BQuote_IsRejected()
+    {
+        // Arrange
+        await using var context = GetInMemoryDbContext();
+        var product = await AddProductAsync(context);
+        var variant = await AddVariantAsync(context, product, "Crna", "P-1");
+        var quote = new B2BQuoteEntity
+        {
+            ReferenceNumber = "B2B-TEST", MarketUserId = 1, CompanyName = "Firma", CompanyIdNumber = "4200000000009",
+            ContactName = "Kontakt", ContactPhone = "061 000 000", Status = B2BQuoteStatus.Submitted
+        };
+        context.B2BQuoteItems.Add(new B2BQuoteItemEntity
+        {
+            B2BQuote = quote, ProductId = product.Id, ProductVariantId = variant.Id, RequestedQuantity = 20, UnitPrice = 10m
+        });
+        await context.SaveChangesAsync();
+
+        // Act
+        var variantEx = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => new DeleteProductVariantCommandHandler(context)
+            .Handle(new DeleteProductVariantCommand { Id = variant.Id, ProductId = product.Id }, CancellationToken.None));
+        await Assert.ThrowsAsync<MarketConflictException>(() => new DeleteProductCommandHandler(context, new FakeAdmin())
+            .Handle(new DeleteProductCommand { Id = product.Id }, CancellationToken.None));
+
+        // Assert
+        Assert.Equal("product.variant.usedInB2BQuotes", variantEx.Code);
+        Assert.False(variant.IsDeleted);
+        Assert.False(product.IsDeleted);
     }
 
     [Fact]

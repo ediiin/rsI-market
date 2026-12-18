@@ -1,4 +1,5 @@
 ﻿using Market.Application.Abstractions;
+using Market.Domain.Entities.B2B;
 using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Finance;
 using Market.Domain.Entities.Sales;
@@ -39,6 +40,10 @@ public partial class DatabaseContext : DbContext, IAppDbContext
     public DbSet<AppointmentEntity> Appointments => Set<AppointmentEntity>();
     public DbSet<BuybackAppraisalEntity> BuybackAppraisals => Set<BuybackAppraisalEntity>();
     public DbSet<BuybackStatusHistoryEntity> BuybackStatusHistories => Set<BuybackStatusHistoryEntity>();
+
+    public DbSet<B2BQuoteEntity> B2BQuotes => Set<B2BQuoteEntity>();
+    public DbSet<B2BQuoteItemEntity> B2BQuoteItems => Set<B2BQuoteItemEntity>();
+    public DbSet<B2BQuoteStatusHistoryEntity> B2BQuoteStatusHistories => Set<B2BQuoteStatusHistoryEntity>();
 
     private readonly TimeProvider _clock;
     public DatabaseContext(DbContextOptions<DatabaseContext> options, TimeProvider clock) : base(options)

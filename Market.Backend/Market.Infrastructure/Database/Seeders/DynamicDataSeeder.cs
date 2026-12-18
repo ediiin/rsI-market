@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Market.Domain.Entities.B2B;
 using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Finance;
@@ -48,6 +49,7 @@ public static class DynamicDataSeeder
         await SeedReviewReactionsAsync(context);
         await SeedFavoritesAsync(context);
         await SeedBuybackAsync(context);
+        await SeedB2BQuotesAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
     }
@@ -1285,6 +1287,76 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: buyback requests added.");
+    }
+
+    /// <summary>
+    /// Three demo B2B quotes in different statuses. Runs only while there are no quotes.
+    /// </summary>
+    private static async Task SeedB2BQuotesAsync(DatabaseContext context)
+    {
+        if (await context.B2BQuotes.AnyAsync())
+            return;
+
+        var nina = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[0]);
+        var iris = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[1]);
+        var azra = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[2]);
+        var employee = await context.Users.FirstOrDefaultAsync(x => x.Email == "employee@market.local");
+        var mouse = await context.Products.FirstOrDefaultAsync(x => x.Name == "Logitech MX Master 3S");
+        var monitor = await context.Products.FirstOrDefaultAsync(x => x.Name == "Dell UltraSharp U2723DE");
+        var memory = await context.Products.FirstOrDefaultAsync(x => x.Name == "Corsair Vengeance DDR5 32GB");
+        var graphicsCard = await context.Products.FirstOrDefaultAsync(x => x.Name == "NVIDIA GeForce RTX 4080");
+
+        // The demo data could have been changed in an existing database.
+        if (nina is null || iris is null || azra is null || employee is null
+            || mouse is null || monitor is null || memory is null || graphicsCard is null)
+            return;
+
+        var now = DateTime.UtcNow;
+
+        // 1. Waits for an offer
+        var submitted = new B2BQuoteEntity
+        {
+            ReferenceNumber = "B2B-0001", MarketUserId = nina.Id, CompanyName = "Gimnazija Demo", CompanyIdNumber = "4200000000001",
+            ContactName = "Nina Bijedić", ContactPhone = "061 111 222", Note = "Oprema za novi kabinet informatike.",
+            Status = B2BQuoteStatus.Submitted, TotalAmount = (20 * mouse.Price + 5 * monitor.Price) * 0.90m
+        };
+
+        // 2. The company asked for 50 pieces, the shop offers 40 with a bigger discount
+        var offered = new B2BQuoteEntity
+        {
+            ReferenceNumber = "B2B-0002", MarketUserId = iris.Id, CompanyName = "Demo Igraonica d.o.o.", CompanyIdNumber = "4200000000002",
+            ContactName = "Iris Memić", ContactPhone = "061 333 444",
+            Status = B2BQuoteStatus.Offered, TotalAmount = 40 * memory.Price * 0.88m, ValidUntilUtc = now.AddDays(14)
+        };
+
+        // 3. The shop cannot get that many pieces
+        var rejected = new B2BQuoteEntity
+        {
+            ReferenceNumber = "B2B-0003", MarketUserId = azra.Id, CompanyName = "Demo Esport Klub", CompanyIdNumber = "4200000000003",
+            ContactName = "Azra Smajić", ContactPhone = "061 555 666", Note = "Potrebno do kraja mjeseca.",
+            Status = B2BQuoteStatus.Rejected, TotalAmount = 60 * graphicsCard.Price * 0.90m
+        };
+
+        context.B2BQuotes.AddRange(submitted, offered, rejected);
+
+        context.B2BQuoteItems.AddRange(
+            new B2BQuoteItemEntity { B2BQuote = submitted, ProductId = mouse.Id, RequestedQuantity = 20, UnitPrice = mouse.Price, DiscountPercent = 0.10m },
+            new B2BQuoteItemEntity { B2BQuote = submitted, ProductId = monitor.Id, RequestedQuantity = 5, UnitPrice = monitor.Price, DiscountPercent = 0.10m },
+            new B2BQuoteItemEntity { B2BQuote = offered, ProductId = memory.Id, RequestedQuantity = 50, OfferedQuantity = 40, UnitPrice = memory.Price, DiscountPercent = 0.12m },
+            new B2BQuoteItemEntity { B2BQuote = rejected, ProductId = graphicsCard.Id, RequestedQuantity = 60, UnitPrice = graphicsCard.Price, DiscountPercent = 0.10m });
+
+        context.B2BQuoteStatusHistories.AddRange(
+            new B2BQuoteStatusHistoryEntity { B2BQuote = submitted, Status = B2BQuoteStatus.Submitted, ChangedAtUtc = now.AddHours(-2), ChangedByUserId = nina.Id },
+
+            new B2BQuoteStatusHistoryEntity { B2BQuote = offered, Status = B2BQuoteStatus.Submitted, ChangedAtUtc = now.AddDays(-2), ChangedByUserId = iris.Id },
+            new B2BQuoteStatusHistoryEntity { B2BQuote = offered, Status = B2BQuoteStatus.Offered, ChangedAtUtc = now.AddDays(-1), ChangedByUserId = employee.Id, Note = "Možemo ponuditi 40 komada, zato smo povećali popust." },
+
+            new B2BQuoteStatusHistoryEntity { B2BQuote = rejected, Status = B2BQuoteStatus.Submitted, ChangedAtUtc = now.AddDays(-4), ChangedByUserId = azra.Id },
+            new B2BQuoteStatusHistoryEntity { B2BQuote = rejected, Status = B2BQuoteStatus.Rejected, ChangedAtUtc = now.AddDays(-3), ChangedByUserId = employee.Id, Note = "Traženu količinu ne možemo nabaviti u tom roku." });
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: B2B quotes added.");
     }
 
     /// <summary>
