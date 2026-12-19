@@ -22,6 +22,9 @@ public sealed class GetB2BQuoteByIdQueryDto
     /// <summary>Null until an offer is made.</summary>
     public required DateTime? ValidUntilUtc { get; init; }
     public required DateTime CreatedAtUtc { get; init; }
+
+    /// <summary>Order created when the offer was accepted, otherwise null.</summary>
+    public required int? OrderId { get; init; }
     public required List<GetB2BQuoteByIdQueryDtoItem> Items { get; init; }
 
     /// <summary>All statuses of the request, oldest first.</summary>
