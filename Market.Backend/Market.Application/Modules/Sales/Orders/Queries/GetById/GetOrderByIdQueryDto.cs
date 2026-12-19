@@ -22,6 +22,9 @@ public sealed class GetOrderByIdQueryDto
     /// <summary>Address at the time of order, or null when the order is not delivered by a courier.</summary>
     public required GetByIdOrderQueryDtoAddress? DeliveryAddress { get; set; }
 
+    /// <summary>B2B quote the order was made from, or null for a normal order.</summary>
+    public required int? B2BQuoteId { get; set; }
+
     public required List<GetByIdOrderQueryDtoItem> Items { get; set; }
 
     /// <summary>All statuses of the order, oldest first.</summary>

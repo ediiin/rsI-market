@@ -30,6 +30,7 @@ public sealed class GetB2BQuoteByIdQueryHandler(IAppDbContext ctx, IAppCurrentUs
                 TotalAmount = x.TotalAmount,
                 ValidUntilUtc = x.ValidUntilUtc,
                 CreatedAtUtc = x.CreatedAtUtc,
+                OrderId = ctx.Orders.Where(o => o.B2BQuoteId == x.Id).Select(o => (int?)o.Id).FirstOrDefault(),
                 Items = x.Items
                     .OrderBy(i => i.Id)
                     .Select(i => new GetB2BQuoteByIdQueryDtoItem

@@ -1462,6 +1462,9 @@ namespace Market.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("B2BQuoteId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -1528,6 +1531,10 @@ namespace Market.Infrastructure.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("B2BQuoteId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [B2BQuoteId] IS NOT NULL");
 
                     b.HasIndex("MarketUserId");
 
@@ -2013,11 +2020,18 @@ namespace Market.Infrastructure.Migrations
 
             modelBuilder.Entity("Market.Domain.Entities.Sales.OrderEntity", b =>
                 {
+                    b.HasOne("Market.Domain.Entities.B2B.B2BQuoteEntity", "B2BQuote")
+                        .WithMany()
+                        .HasForeignKey("B2BQuoteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Market.Domain.Entities.Identity.MarketUserEntity", "MarketUser")
                         .WithMany()
                         .HasForeignKey("MarketUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("B2BQuote");
 
                     b.Navigation("MarketUser");
                 });

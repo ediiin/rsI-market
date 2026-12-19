@@ -1,4 +1,5 @@
 ﻿using Market.Domain.Common;
+using Market.Domain.Entities.B2B;
 using Market.Domain.Entities.Identity;
 
 namespace Market.Domain.Entities.Sales;
@@ -66,6 +67,13 @@ public class OrderEntity : BaseEntity
     public string? DeliveryCity { get; set; }
     public string? DeliveryPostalCode { get; set; }
     public string? DeliveryCountry { get; set; }
+
+    /// <summary>
+    /// B2B quote this order was made from. (null for a normal web shop order)
+    /// Its items keep the agreed prices, so the order cannot be edited.
+    /// </summary>
+    public int? B2BQuoteId { get; set; }
+    public B2BQuoteEntity? B2BQuote { get; set; }
 
     ///// <summary>
     ///// Collection of order items.

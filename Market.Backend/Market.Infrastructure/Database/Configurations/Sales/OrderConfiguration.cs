@@ -52,5 +52,16 @@ public class OrderConfiguration : IEntityTypeConfiguration<OrderEntity>
           // Soft delete (IsDeleted = true) is an UPDATE and never reaches this FK rule.
           .OnDelete(DeleteBehavior.Restrict);
 
+        builder
+            .HasOne(x => x.B2BQuote)
+            .WithMany()
+            .HasForeignKey(x => x.B2BQuoteId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // One accepted quote gives at most one order (the last line of defense behind the status check).
+        builder
+            .HasIndex(x => x.B2BQuoteId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [B2BQuoteId] IS NOT NULL");
     }
 }

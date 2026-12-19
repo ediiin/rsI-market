@@ -1,5 +1,7 @@
-﻿using Market.Application.Modules.B2B.B2BQuotes.Commands.Cancel;
+﻿using Market.Application.Modules.B2B.B2BQuotes.Commands.Accept;
+using Market.Application.Modules.B2B.B2BQuotes.Commands.Cancel;
 using Market.Application.Modules.B2B.B2BQuotes.Commands.Create;
+using Market.Application.Modules.B2B.B2BQuotes.Commands.Decline;
 using Market.Application.Modules.B2B.B2BQuotes.Commands.Offer;
 using Market.Application.Modules.B2B.B2BQuotes.Commands.Reject;
 using Market.Application.Modules.B2B.B2BQuotes.Queries.GetById;
@@ -58,6 +60,28 @@ public class B2BQuotesController(ISender sender) : ControllerBase
     [HttpPut("{id:int}/reject")]
     [Authorize(Policy = PolicyNames.Employee)] // admin or employee
     public async Task Reject(int id, RejectB2BQuoteCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Creates an order with the agreed prices and returns its ID, so the page can open it.
+    /// </summary>
+    [HttpPut("{id:int}/accept")]
+    public async Task<ActionResult> Accept(int id, AcceptB2BQuoteCommand command, CancellationToken ct)
+    {
+        // ID from the route takes precedence
+        command.Id = id;
+        int orderId = await sender.Send(command, ct);
+
+        return Ok(new { orderId });
+    }
+
+    [HttpPut("{id:int}/decline")]
+    public async Task Decline(int id, DeclineB2BQuoteCommand command, CancellationToken ct)
     {
         // ID from the route takes precedence
         command.Id = id;

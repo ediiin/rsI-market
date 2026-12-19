@@ -45,6 +45,7 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                     PostalCode = x.DeliveryPostalCode!,
                     Country = x.DeliveryCountry!
                 },
+                B2BQuoteId = x.B2BQuoteId,
                 //"x.Items" ili "ctx.OrderItems.Where(x => x.OrderId == x.Id)"
                 Items = x.Items.Select(i => new GetByIdOrderQueryDtoItem
                 {

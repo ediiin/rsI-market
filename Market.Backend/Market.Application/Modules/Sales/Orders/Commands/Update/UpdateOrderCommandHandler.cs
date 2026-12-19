@@ -28,6 +28,11 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             throw new MarketBusinessRuleException("order.update.notDraft",
                 $"Narudžba {order.ReferenceNumber} se ne može mijenjati jer nije u statusu Draft.");
 
+        // Rule: a B2B order keeps the agreed prices; a change would calculate them again from the catalog.
+        if (order.B2BQuoteId is not null)
+            throw new MarketBusinessRuleException("order.update.b2b",
+                $"Narudžba {order.ReferenceNumber} je napravljena iz B2B ponude i ne može se mijenjati.");
+
         order.Note = request.Note;
         #endregion
 
