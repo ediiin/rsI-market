@@ -42,8 +42,14 @@ public sealed class DeleteProductVariantCommandHandler(IAppDbContext ctx)
             .Where(x => x.ProductVariantId == variant.Id)
             .ToListAsync(ct);
 
+        // The option also disappears from the carts of all users.
+        var cartItems = await ctx.CartItems
+            .Where(x => x.ProductVariantId == variant.Id)
+            .ToListAsync(ct);
+
         // Soft delete: the unique indexes skip deleted rows, so the same name and SKU can be used again later.
         ctx.ProductVariantAttributes.RemoveRange(attributes);
+        ctx.CartItems.RemoveRange(cartItems);
         ctx.ProductVariants.Remove(variant);
         await ctx.SaveChangesAsync(ct);
 
