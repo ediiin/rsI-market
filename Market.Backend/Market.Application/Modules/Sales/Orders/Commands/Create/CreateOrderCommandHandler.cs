@@ -178,6 +178,17 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
         }
         #endregion
 
+        #region Remove the ordered items from the cart
+
+        // In the same save as the order: either both happen or none. Items saved for later stay.
+        List<CartItemEntity> cartItems = await ctx.CartItems
+            .Where(x => x.Cart.MarketUserId == userId && !x.IsSavedForLater && productIds.Contains(x.ProductId))
+            .ToListAsync(ct);
+
+        ctx.CartItems.RemoveRange(cartItems
+            .Where(x => request.Items.Any(i => i.ProductId == x.ProductId && i.VariantId == x.ProductVariantId)));
+        #endregion
+
         await ctx.SaveChangesAsync(ct);
 
         return order.Id;

@@ -48,6 +48,7 @@ public static class DynamicDataSeeder
         await SeedReviewsAsync(context);
         await SeedReviewReactionsAsync(context);
         await SeedFavoritesAsync(context);
+        await SeedCartAsync(context);
         await SeedBuybackAsync(context);
         await SeedB2BQuotesAsync(context);
         await SeedPromotionsAsync(context);
@@ -1457,6 +1458,35 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: favorites added.");
+    }
+
+    /// <summary>
+    /// Demo cart of the customer Nina: a product, an option and an item saved for later. Runs only while there are no carts.
+    /// </summary>
+    private static async Task SeedCartAsync(DatabaseContext context)
+    {
+        if (await context.Carts.AnyAsync())
+            return;
+
+        var nina = await context.Users.FirstOrDefaultAsync(x => x.Email == CustomerEmails[0]);
+        var mouse = await context.Products.FirstOrDefaultAsync(x => x.Name == "Logitech MX Master 3S");
+        var monitor = await context.Products.FirstOrDefaultAsync(x => x.Name == "Dell UltraSharp U2723DE");
+        var keyboard = await context.ProductVariants.FirstOrDefaultAsync(x => x.Sku == "K8PRO-BLACK");
+
+        // The demo data could have been changed in an existing database.
+        if (nina is null || mouse is null || monitor is null || keyboard is null)
+            return;
+
+        var cart = new CartEntity { MarketUserId = nina.Id };
+
+        context.CartItems.AddRange(
+            new CartItemEntity { Cart = cart, ProductId = mouse.Id, Quantity = 2 },
+            new CartItemEntity { Cart = cart, ProductId = keyboard.ProductId, ProductVariantId = keyboard.Id, Quantity = 1 },
+            new CartItemEntity { Cart = cart, ProductId = monitor.Id, Quantity = 1, IsSavedForLater = true });
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine("✅ Dynamic seed: demo cart added.");
     }
 
     /// <summary>
