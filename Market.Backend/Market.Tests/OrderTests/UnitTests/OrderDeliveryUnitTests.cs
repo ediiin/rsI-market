@@ -74,7 +74,7 @@ public class OrderDeliveryUnitTests
         {
             DeliveryMethod = method,
             AddressId = addressId,
-            PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
+            PaymentMethod = PaymentMethodType.CashOnDelivery, CurrencyCode = "BAM",
             Items = [new CreateOrderCommandItem { ProductId = productId, Quantity = 1m }]
         }, CancellationToken.None);
     }
@@ -96,7 +96,7 @@ public class OrderDeliveryUnitTests
     private async Task ChangeStatusAsync(int orderId, OrderStatusType status, string? note = null)
     {
         await using var context = NewContext();
-        await new ChangeOrderStatusCommandHandler(context, new FakeUser(AdminId, true), _clock)
+        await new ChangeOrderStatusCommandHandler(context, new FakeUser(AdminId, true), _clock, new FakePaymentGateway())
             .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = status, Note = note }, CancellationToken.None);
     }
 
@@ -230,7 +230,6 @@ public class OrderDeliveryUnitTests
         var productId = await AddProductAsync();
         var orderId = await CreateAsync(productId, DeliveryMethodType.Courier, await AddAddressAsync(CustomerId, "Titova 1"));
         await ChangeStatusAsync(orderId, OrderStatusType.Confirmed);
-        await ChangeStatusAsync(orderId, OrderStatusType.Paid);
 
         // Act
         var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => ChangeStatusAsync(orderId, OrderStatusType.Completed));
@@ -274,7 +273,7 @@ public class OrderDeliveryUnitTests
         var orderId = await CreateAsync(productId, DeliveryMethodType.Courier, await AddAddressAsync(CustomerId, "Titova 1"));
 
         // Act: one hour between the changes
-        foreach (var status in new[] { OrderStatusType.Confirmed, OrderStatusType.Paid, OrderStatusType.Shipped })
+        foreach (var status in new[] { OrderStatusType.Confirmed, OrderStatusType.Shipped })
         {
             _clock.Advance(TimeSpan.FromHours(1));
             await ChangeStatusAsync(orderId, status, note: "   ");
@@ -289,12 +288,12 @@ public class OrderDeliveryUnitTests
         var order = await GetOrderAsync(orderId);
         var history = order.StatusHistory.OrderBy(x => x.ChangedAtUtc).ToList();
         Assert.Equal(
-            [OrderStatusType.Draft, OrderStatusType.Confirmed, OrderStatusType.Paid, OrderStatusType.Shipped, OrderStatusType.Cancelled],
+            [OrderStatusType.Draft, OrderStatusType.Confirmed, OrderStatusType.Shipped, OrderStatusType.Cancelled],
             history.Select(x => x.Status));
-        Assert.Equal([0, 1, 2, 3, 4], history.Select(x => (x.ChangedAtUtc - start).TotalHours));
-        Assert.Equal([CustomerId, AdminId, AdminId, AdminId, AdminId], history.Select(x => x.ChangedByUserId!.Value));
-        Assert.Equal([null, null, null, null, "Paket se vratio."], history.Select(x => x.Note));
-        Assert.Equal(history[2].ChangedAtUtc, order.PaidAtUtc);
+        Assert.Equal([0, 1, 2, 3], history.Select(x => (x.ChangedAtUtc - start).TotalHours));
+        Assert.Equal([CustomerId, AdminId, AdminId, AdminId], history.Select(x => x.ChangedByUserId!.Value));
+        Assert.Equal([null, null, null, "Paket se vratio."], history.Select(x => x.Note));
+        Assert.Null(order.PaidAtUtc); // cash on delivery, and the parcel came back
     }
 
     [Fact]
@@ -320,7 +319,7 @@ public class OrderDeliveryUnitTests
         // Arrange: the handler is called directly, so the policy on the endpoint does not help here
         var orderId = await CreateAsync(await AddProductAsync(), DeliveryMethodType.StorePickup);
         await using var context = NewContext();
-        var handler = new ChangeOrderStatusCommandHandler(context, new FakeUser(CustomerId, isAdmin, isEmployee), _clock);
+        var handler = new ChangeOrderStatusCommandHandler(context, new FakeUser(CustomerId, isAdmin, isEmployee), _clock, new FakePaymentGateway());
 
         // Act
         var ex = await Record.ExceptionAsync(() => handler.Handle(

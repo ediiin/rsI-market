@@ -64,6 +64,7 @@ public static class DependencyInjection
 
         AddCaching(services, configuration);
         AddExchangeRateProvider(services, configuration);
+        AddPaymentGateway(services, configuration);
         AddEmail(services, configuration, env);
 
         return services;
@@ -154,6 +155,19 @@ public static class DependencyInjection
 
         services.AddSingleton<ICacheService, CacheService>();
         services.AddSingleton<ICatalogCacheVersionService, CatalogCacheVersionService>();
+    }
+
+    /// <summary>
+    /// Card payments ("Stripe" section). The network is used only when a customer pays by card.
+    /// </summary>
+    private static void AddPaymentGateway(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<StripeOptions>()
+            .Bind(configuration.GetSection(StripeOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services.AddHttpClient<IPaymentGateway, StripePaymentGateway>(client => client.Timeout = TimeSpan.FromSeconds(20));
     }
 
     /// <summary>

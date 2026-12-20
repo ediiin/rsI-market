@@ -5,7 +5,8 @@ namespace Market.Application.Modules.Sales.Orders.Commands.Status;
 /// <summary>
 /// Handler for changing order status
 /// </summary>
-public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser currentUser, TimeProvider timeProvider)
+public class ChangeOrderStatusCommandHandler(
+    IAppDbContext db, IAppCurrentUser currentUser, TimeProvider timeProvider, IPaymentGateway paymentGateway)
     : IRequestHandler<ChangeOrderStatusCommand>
 {
     public async Task Handle(ChangeOrderStatusCommand request, CancellationToken ct)
@@ -43,6 +44,13 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
         {
             throw new MarketBusinessRuleException("order.status.cashOnDelivery",
                 "Narudžba s pouzećem se naplaćuje pri preuzimanju i postaje plaćena kada se završi.");
+        }
+
+        // Only Stripe confirms a card payment (ConfirmOrderPaymentCommandHandler), not the staff.
+        if (request.NewStatus == OrderStatusType.Paid && order.Payment is not null)
+        {
+            throw new MarketBusinessRuleException("order.status.cardPayment",
+                "Narudžba s karticom postaje plaćena sama, kada je kupac plati.");
         }
 
         if (request.NewStatus is OrderStatusType.Shipped or OrderStatusType.Completed
@@ -168,7 +176,7 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
             ChangedByUserId = currentUser.UserId
         });
 
-        // A card is paid with the status Paid, cash when the order is completed.
+        // Cash is paid when the order is completed. The status Paid is set by hand only for old orders without a payment.
         if (request.NewStatus == OrderStatusType.Paid
             || (request.NewStatus == OrderStatusType.Completed && isCashOnDelivery))
         {
@@ -181,6 +189,14 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
         // Nobody will pay a cancelled order. A payment that is already paid stays as it is until the money is refunded.
         if (request.NewStatus == OrderStatusType.Cancelled && order.Payment?.Status == PaymentStatusType.Pending)
         {
+            // The customer must not be able to pay a cancelled order on a page that is still open.
+            if (order.Payment.StripeSessionId is not null
+                && !await paymentGateway.ClosePageAsync(order.Payment.StripeSessionId, ct))
+            {
+                throw new MarketBusinessRuleException("order.payment.processing",
+                    $"Kupac je upravo platio narudžbu {order.ReferenceNumber}. Sačekajte potvrdu uplate, pa pokušajte ponovo.");
+            }
+
             order.Payment.Status = PaymentStatusType.Cancelled;
         }
 

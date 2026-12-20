@@ -47,11 +47,11 @@ public class ReviewIntegrationTests
     /// </summary>
     private static async Task BuyProductAsync(HttpClient admin, HttpClient customer, int productId)
     {
-        var response = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 2, PaymentMethod = 2, CurrencyCode = "BAM", Items = new[] { new { ProductId = productId, Quantity = 1 } } });
+        var response = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 2, PaymentMethod = 1, CurrencyCode = "BAM", Items = new[] { new { ProductId = productId, Quantity = 1 } } });
         response.EnsureSuccessStatusCode();
         var order = await response.Content.ReadFromJsonAsync<Dictionary<string, int>>();
 
-        foreach (var status in new[] { OrderStatusType.Confirmed, OrderStatusType.Paid, OrderStatusType.Completed })
+        foreach (var status in new[] { OrderStatusType.Confirmed, OrderStatusType.Completed })
         {
             var change = await admin.PutAsJsonAsync($"/Orders/{order!["id"]}/change-status", new { NewStatus = (int)status });
             change.EnsureSuccessStatusCode();

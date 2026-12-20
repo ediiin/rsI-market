@@ -2,7 +2,9 @@
 using Market.Application.Common.Exceptions;
 using Market.Application.Modules.B2B.B2BQuotes.Commands.Accept;
 using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
+using Market.Application.Modules.Sales.Orders.Commands.ConfirmPayment;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
+using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
 using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Domain.Entities.Catalog;
@@ -25,6 +27,8 @@ public class OrderPaymentUnitTests
     private const int EurCurrencyId = 2; // see StaticDataSeeder
 
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero));
+
+    private readonly FakePaymentGateway _gateway = new();
 
     // One database per test; every context below is a new request to the same database.
     private readonly string _databaseName = Guid.NewGuid().ToString();
@@ -68,16 +72,16 @@ public class OrderPaymentUnitTests
         }, CancellationToken.None);
     }
 
-    private static async Task ChangePaymentAsync(DatabaseContext context, TimeProvider clock, int orderId, PaymentMethodType method, string currencyCode, int userId = CustomerId)
+    private async Task ChangePaymentAsync(DatabaseContext context, int orderId, PaymentMethodType method, string currencyCode, int userId = CustomerId)
     {
-        await new ChangeOrderPaymentCommandHandler(context, new FakeUser(userId, userId == AdminId), clock, new CurrencyConverter(context, clock))
+        await new ChangeOrderPaymentCommandHandler(context, new FakeUser(userId, userId == AdminId), _clock, new CurrencyConverter(context, _clock), _gateway)
             .Handle(new ChangeOrderPaymentCommand { Id = orderId, PaymentMethod = method, CurrencyCode = currencyCode }, CancellationToken.None);
     }
 
     private async Task ChangePaymentAsync(int orderId, PaymentMethodType method, string currencyCode, int userId = CustomerId)
     {
         await using var context = NewContext();
-        await ChangePaymentAsync(context, _clock, orderId, method, currencyCode, userId);
+        await ChangePaymentAsync(context, orderId, method, currencyCode, userId);
     }
 
     private async Task ChangeStatusAsync(int orderId, params OrderStatusType[] statuses)
@@ -85,9 +89,23 @@ public class OrderPaymentUnitTests
         foreach (var status in statuses)
         {
             await using var context = NewContext();
-            await new ChangeOrderStatusCommandHandler(context, new FakeUser(AdminId, true), _clock)
+            await new ChangeOrderStatusCommandHandler(context, new FakeUser(AdminId, true), _clock, _gateway)
                 .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = status }, CancellationToken.None);
         }
+    }
+
+    /// <summary>The customer opens the payment page, pays, and Stripe sends the webhook.</summary>
+    private async Task PayByCardAsync(int orderId)
+    {
+        await using var context = NewContext();
+        await new StartOrderPaymentCommandHandler(context, new FakeUser(CustomerId, false), _gateway)
+            .Handle(new StartOrderPaymentCommand { Id = orderId }, CancellationToken.None);
+
+        var sessionId = (await context.Payments.SingleAsync(x => x.OrderId == orderId)).StripeSessionId!;
+        _gateway.Pay(sessionId);
+
+        await new ConfirmOrderPaymentCommandHandler(context, _clock, _gateway)
+            .Handle(new ConfirmOrderPaymentCommand { Payload = sessionId, Signature = FakePaymentGateway.ValidSignature }, CancellationToken.None);
     }
 
     private async Task<OrderEntity> GetOrderAsync(int orderId)
@@ -195,7 +213,11 @@ public class OrderPaymentUnitTests
     {
         // Arrange
         var orderId = await CreateAsync(method, courier: true);
-        await ChangeStatusAsync(orderId, OrderStatusType.Confirmed, status);
+        await ChangeStatusAsync(orderId, OrderStatusType.Confirmed);
+        if (status == OrderStatusType.Paid)
+            await PayByCardAsync(orderId);
+        else
+            await ChangeStatusAsync(orderId, status);
         await AddEurRateAsync(2m);
 
         // Act
@@ -217,11 +239,11 @@ public class OrderPaymentUnitTests
         await using var customerContext = NewContext();
         await customerContext.Orders.Include(x => x.Payment).SingleAsync(x => x.Id == orderId);
 
-        // Act: an employee marks the order as paid first
-        await ChangeStatusAsync(orderId, OrderStatusType.Paid);
+        // Act: the card payment is confirmed first
+        await PayByCardAsync(orderId);
 
         // Assert
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangePaymentAsync(customerContext, _clock, orderId, PaymentMethodType.Card, "EUR"));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangePaymentAsync(customerContext, orderId, PaymentMethodType.Card, "EUR"));
         Assert.Equal("BAM", (await GetOrderAsync(orderId)).Payment!.Currency.Code);
     }
 
@@ -241,12 +263,12 @@ public class OrderPaymentUnitTests
         if (shippedFirst)
         {
             await ChangeStatusAsync(orderId, OrderStatusType.Shipped);
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangePaymentAsync(second, _clock, orderId, PaymentMethodType.Card, "BAM"));
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangePaymentAsync(second, orderId, PaymentMethodType.Card, "BAM"));
         }
         else
         {
             await ChangePaymentAsync(orderId, PaymentMethodType.Card, "BAM");
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => new ChangeOrderStatusCommandHandler(second, new FakeUser(AdminId, true), _clock)
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => new ChangeOrderStatusCommandHandler(second, new FakeUser(AdminId, true), _clock, _gateway)
                 .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = OrderStatusType.Shipped }, CancellationToken.None));
         }
 
@@ -265,7 +287,8 @@ public class OrderPaymentUnitTests
         // Act
         var shipped = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => ChangeStatusAsync(orderId, OrderStatusType.Shipped));
         var completed = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => ChangeStatusAsync(orderId, OrderStatusType.Completed));
-        await ChangeStatusAsync(orderId, OrderStatusType.Paid);
+        var byHand = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => ChangeStatusAsync(orderId, OrderStatusType.Paid));
+        await PayByCardAsync(orderId);
         var paid = await GetOrderAsync(orderId);
         _clock.Advance(TimeSpan.FromDays(2));
         await ChangeStatusAsync(orderId, OrderStatusType.Shipped, OrderStatusType.Completed);
@@ -273,6 +296,7 @@ public class OrderPaymentUnitTests
         // Assert: the payment time is from the status Paid, not from the end of the order
         Assert.Equal("order.status.notPaid", shipped.Code);
         Assert.Equal("order.status.notPaid", completed.Code);
+        Assert.Equal("order.status.cardPayment", byHand.Code);
         Assert.Equal(PaymentStatusType.Paid, paid.Payment!.Status);
         Assert.NotNull(paid.PaidAtUtc);
         Assert.Equal(paid.PaidAtUtc, (await GetOrderAsync(orderId)).PaidAtUtc);
@@ -316,7 +340,7 @@ public class OrderPaymentUnitTests
         var orderId = await CreateAsync(PaymentMethodType.Card);
         await ChangeStatusAsync(orderId, OrderStatusType.Confirmed);
         if (paid)
-            await ChangeStatusAsync(orderId, OrderStatusType.Paid);
+            await PayByCardAsync(orderId);
 
         // Act
         await ChangeStatusAsync(orderId, OrderStatusType.Cancelled);
