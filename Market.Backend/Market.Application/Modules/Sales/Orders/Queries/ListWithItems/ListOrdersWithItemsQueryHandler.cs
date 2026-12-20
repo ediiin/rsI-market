@@ -40,6 +40,8 @@ public sealed class ListOrdersWithItemsQueryHandler(IAppDbContext ctx, IAppCurre
                 Status = x.Status,
                 TotalAmount = x.TotalAmount,
                 Note = x.Note,
+                PaymentMethod = x.Payment == null ? null : x.Payment.Method,
+                PaymentStatus = x.Payment == null ? null : x.Payment.Status,
                 //"x.Items" ili "ctx.OrderItems.Where(x => x.OrderId == x.Id)"
                 Items = x.Items.Select(i => new ListOrdersWithItemsQueryDtoItem
                 {

@@ -46,6 +46,14 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                     Country = x.DeliveryCountry!
                 },
                 B2BQuoteId = x.B2BQuoteId,
+                Payment = x.Payment == null ? null : new GetByIdOrderQueryDtoPayment
+                {
+                    Method = x.Payment.Method,
+                    Status = x.Payment.Status,
+                    CurrencyCode = x.Payment.Currency.Code,
+                    Amount = x.Payment.Amount,
+                    ExchangeRate = x.Payment.ExchangeRate
+                },
                 //"x.Items" ili "ctx.OrderItems.Where(x => x.OrderId == x.Id)"
                 Items = x.Items.Select(i => new GetByIdOrderQueryDtoItem
                 {

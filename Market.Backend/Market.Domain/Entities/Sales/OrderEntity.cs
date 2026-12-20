@@ -75,6 +75,11 @@ public class OrderEntity : BaseEntity
     public int? B2BQuoteId { get; set; }
     public B2BQuoteEntity? B2BQuote { get; set; }
 
+    /// <summary>
+    /// Payment of this order. Null only for orders from the time before payments.
+    /// </summary>
+    public PaymentEntity? Payment { get; set; }
+
     ///// <summary>
     ///// Collection of order items.
     /////

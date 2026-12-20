@@ -51,6 +51,8 @@ public class OrderIntegrationTests
         var response = await client.PostAsJsonAsync("/Orders", new
         {
             DeliveryMethod = 2, // store pickup
+            PaymentMethod = 2, // card
+            CurrencyCode = "BAM",
             Items = new[] { new { ProductId = productId, Quantity = 2m } }
         });
         response.EnsureSuccessStatusCode();
@@ -118,11 +120,15 @@ public class OrderIntegrationTests
         var withoutVariant = await admin.PostAsJsonAsync("/Orders", new
         {
             DeliveryMethod = 2, // store pickup
+            PaymentMethod = 2, // card
+            CurrencyCode = "BAM",
             Items = new[] { new { ProductId = productId, Quantity = 1m } }
         });
         var withVariant = await admin.PostAsJsonAsync("/Orders", new
         {
             DeliveryMethod = 2, // store pickup
+            PaymentMethod = 2, // card
+            CurrencyCode = "BAM",
             Items = new[] { new { ProductId = productId, VariantId = variantId, Quantity = 1m } }
         });
         var orderId = (await withVariant.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
@@ -176,10 +182,10 @@ public class OrderIntegrationTests
         var items = new[] { new { ProductId = productId, Quantity = 1m } };
 
         // Act
-        var withoutDelivery = await customer.PostAsJsonAsync("/Orders", new { Items = items });
-        var withoutAddress = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, Items = items });
-        var foreignAddress = await admin.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, AddressId = addressId, Items = items });
-        var create = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, AddressId = addressId, Items = items });
+        var withoutDelivery = await customer.PostAsJsonAsync("/Orders", new { PaymentMethod = 2, CurrencyCode = "BAM", Items = items });
+        var withoutAddress = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, PaymentMethod = 2, CurrencyCode = "BAM", Items = items });
+        var foreignAddress = await admin.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, PaymentMethod = 2, CurrencyCode = "BAM", AddressId = addressId, Items = items });
+        var create = await customer.PostAsJsonAsync("/Orders", new { DeliveryMethod = 1, PaymentMethod = 2, CurrencyCode = "BAM", AddressId = addressId, Items = items });
         var orderId = (await create.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
         var deleteAddress = await customer.DeleteAsync($"/UserAddresses/{addressId}");
 
@@ -210,6 +216,43 @@ public class OrderIntegrationTests
         Assert.All(forCustomer.StatusHistory, x => Assert.Null(x.ChangedByName));
         Assert.Equal("Edin Alibegović", forAdmin!.StatusHistory[0].ChangedByName);
         Assert.Equal("Admin Market", forAdmin.StatusHistory[3].ChangedByName);
+    }
+
+    [Fact]
+    public async Task Payment_IsChangedOnlyByTheCustomer_AndOnlyUntilItIsPaid()
+    {
+        // Arrange: 2 × 100 KM, card in KM
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var (orderId, _) = await CreateOrderAsync(customer, await CreateProductAsync(admin, price: 100m));
+        var cardEur = new { PaymentMethod = 2, CurrencyCode = "EUR" };
+
+        // Act
+        var cashEur = await customer.PutAsJsonAsync($"/Orders/{orderId}/payment", new { PaymentMethod = 1, CurrencyCode = "EUR" });
+        var byAdmin = await admin.PutAsJsonAsync($"/Orders/{orderId}/payment", cardEur);
+        var change = await customer.PutAsJsonAsync($"/Orders/{orderId}/payment", cardEur);
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
+        var notPaid = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Completed });
+        var paid = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Paid });
+        var tooLate = await customer.PutAsJsonAsync($"/Orders/{orderId}/payment", cardEur);
+        var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+        var list = await customer.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders");
+        var withItems = await customer.GetFromJsonAsync<PageResult<ListOrdersWithItemsQueryDto>>("/Orders/with-items");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, cashEur.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, notPaid.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, paid.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, tooLate.StatusCode);
+
+        Assert.Equal("EUR", order!.Payment!.CurrencyCode);
+        Assert.Equal(1.95583m, order.Payment.ExchangeRate);
+        Assert.Equal(Math.Round(order.TotalAmount / 1.95583m, 2, MidpointRounding.AwayFromZero), order.Payment.Amount);
+        Assert.Equal(PaymentStatusType.Paid, order.Payment.Status);
+        Assert.Equal(PaymentStatusType.Paid, list!.Items.Single(x => x.Id == orderId).PaymentStatus);
+        Assert.Equal(PaymentMethodType.Card, withItems!.Items.Single(x => x.Id == orderId).PaymentMethod);
     }
 
     [Fact]

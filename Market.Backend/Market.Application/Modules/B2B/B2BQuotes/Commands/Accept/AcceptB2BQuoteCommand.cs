@@ -16,6 +16,12 @@ public sealed class AcceptB2BQuoteCommand : IRequest<int>
     /// <summary>One of the customer's own addresses. Required for a courier, otherwise null.</summary>
     public int? AddressId { get; set; }
 
+    /// <summary>1 = cash on delivery, 2 = card. Required (nullable, so a missing value gives a clear error).</summary>
+    public PaymentMethodType? PaymentMethod { get; set; }
+
+    /// <summary>Currency of the payment: "BAM" or "EUR". Cash on delivery is only in BAM.</summary>
+    public string? CurrencyCode { get; set; }
+
     /// <summary>Note for the order. (optional)</summary>
     public string? Note { get; set; }
 }

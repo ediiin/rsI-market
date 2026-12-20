@@ -56,7 +56,8 @@ public class OrderStockUnitTests
         var order = new OrderEntity
         {
             ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 0m,
-            DeliveryMethod = DeliveryMethodType.StorePickup
+            DeliveryMethod = DeliveryMethodType.StorePickup,
+            Payment = new PaymentEntity { Method = PaymentMethodType.Card, Status = PaymentStatusType.Pending, CurrencyId = 1, ExchangeRate = 1m }
         };
         context.Orders.Add(order);
 

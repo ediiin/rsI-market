@@ -22,5 +22,18 @@ public sealed class AcceptB2BQuoteCommandValidator : AbstractValidator<AcceptB2B
         RuleFor(x => x.AddressId)
             .Null().WithMessage("Adresa se bira samo za kurirsku dostavu.")
             .When(x => x.DeliveryMethod != DeliveryMethodType.Courier);
+
+        // The same payment rules as for a normal order.
+        RuleFor(x => x.PaymentMethod)
+            .NotNull().WithMessage("Način plaćanja je obavezan.")
+            .IsInEnum().WithMessage("Način plaćanja nije ispravan.");
+
+        RuleFor(x => x.CurrencyCode)
+            .Must(code => code == PaymentEntity.Constraints.BaseCurrencyCode || code == PaymentEntity.Constraints.EurCurrencyCode)
+                .WithMessage("Valuta mora biti BAM ili EUR.");
+
+        RuleFor(x => x.CurrencyCode)
+            .Equal(PaymentEntity.Constraints.BaseCurrencyCode).WithMessage("Pouzeće se plaća samo u KM.")
+            .When(x => x.PaymentMethod == PaymentMethodType.CashOnDelivery);
     }
 }

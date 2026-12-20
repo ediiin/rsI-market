@@ -13,6 +13,10 @@ public sealed class ListOrdersQueryDto
     public required decimal TotalAmount { get; set; }
     public required string? Note { get; set; }
 
+    /// <summary>Null only for orders from the time before payments.</summary>
+    public required PaymentMethodType? PaymentMethod { get; set; }
+    public required PaymentStatusType? PaymentStatus { get; set; }
+
 }
 public sealed class ListOrdersQueryDtoUser
 {

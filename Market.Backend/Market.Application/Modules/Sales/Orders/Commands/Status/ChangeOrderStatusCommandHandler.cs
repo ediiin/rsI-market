@@ -15,6 +15,7 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
             throw new MarketForbiddenException("Samo administrator ili radnik može mijenjati status narudžbe.");
 
         var order = await db.Orders
+            .Include(o => o.Payment)
             .FirstOrDefaultAsync(o => o.Id == request.Id, ct)
             ?? throw new MarketNotFoundException($"Narudžba (ID={request.Id}) nije pronađena.");
 
@@ -28,6 +29,30 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
                 $"Narudžba {order.ReferenceNumber} nema način dostave, pa ga prvo izaberite.");
         }
 
+        // The same for an old draft without a payment method.
+        if (request.NewStatus == OrderStatusType.Confirmed && order.Payment is null)
+        {
+            throw new MarketBusinessRuleException("order.payment.required",
+                $"Narudžba {order.ReferenceNumber} nema način plaćanja, pa ga kupac prvo mora izabrati.");
+        }
+
+        // Cash arrives with the delivery, a card is paid before it. An old order without a payment goes like a card.
+        bool isCashOnDelivery = order.Payment?.Method == PaymentMethodType.CashOnDelivery;
+
+        if (request.NewStatus == OrderStatusType.Paid && isCashOnDelivery)
+        {
+            throw new MarketBusinessRuleException("order.status.cashOnDelivery",
+                "Narudžba s pouzećem se naplaćuje pri preuzimanju i postaje plaćena kada se završi.");
+        }
+
+        if (request.NewStatus is OrderStatusType.Shipped or OrderStatusType.Completed
+            && order.Status == OrderStatusType.Confirmed
+            && !isCashOnDelivery)
+        {
+            throw new MarketBusinessRuleException("order.status.notPaid",
+                "Narudžba mora biti plaćena prije nego što se pošalje ili završi.");
+        }
+
         // Only a courier order is shipped...
         if (request.NewStatus == OrderStatusType.Shipped && order.DeliveryMethod != DeliveryMethodType.Courier)
         {
@@ -37,7 +62,7 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
 
         // ...and it cannot be completed before that.
         if (request.NewStatus == OrderStatusType.Completed
-            && order.Status == OrderStatusType.Paid
+            && order.Status != OrderStatusType.Shipped
             && order.DeliveryMethod == DeliveryMethodType.Courier)
         {
             throw new MarketBusinessRuleException("order.status.notShipped",
@@ -143,13 +168,28 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
             ChangedByUserId = currentUser.UserId
         });
 
-        // If marking as paid, set paid date
-        if (request.NewStatus == OrderStatusType.Paid && !order.PaidAtUtc.HasValue)
+        // A card is paid with the status Paid, cash when the order is completed.
+        if (request.NewStatus == OrderStatusType.Paid
+            || (request.NewStatus == OrderStatusType.Completed && isCashOnDelivery))
         {
             order.PaidAtUtc = nowUtc;
+
+            if (order.Payment is not null)
+                order.Payment.Status = PaymentStatusType.Paid;
         }
 
-        // One SaveChanges = one transaction: the status, its history, the stock and the movements are saved together or not at all.
+        // Nobody will pay a cancelled order. A payment that is already paid stays as it is until the money is refunded.
+        if (request.NewStatus == OrderStatusType.Cancelled && order.Payment?.Status == PaymentStatusType.Pending)
+        {
+            order.Payment.Status = PaymentStatusType.Cancelled;
+        }
+
+        // The payment is saved with every status, because its Method is a concurrency token: if the customer
+        // changed cash to a card in the meantime, this save fails (409) and nothing is shipped unpaid.
+        if (order.Payment is not null)
+            order.Payment.ModifiedAtUtc = nowUtc;
+
+        // One SaveChanges = one transaction: the status, its history, the payment, the stock and the movements are saved together or not at all.
         await db.SaveChangesAsync(ct);
     }
 
@@ -159,7 +199,7 @@ public class ChangeOrderStatusCommandHandler(IAppDbContext db, IAppCurrentUser c
         var validTransitions = new Dictionary<OrderStatusType, OrderStatusType[]>
         {
             { OrderStatusType.Draft, new[] { OrderStatusType.Confirmed, OrderStatusType.Cancelled } },
-            { OrderStatusType.Confirmed, new[] { OrderStatusType.Paid, OrderStatusType.Cancelled } },
+            { OrderStatusType.Confirmed, new[] { OrderStatusType.Paid, OrderStatusType.Shipped, OrderStatusType.Completed, OrderStatusType.Cancelled } }, // depends on the payment method
             { OrderStatusType.Paid, new[] { OrderStatusType.Shipped, OrderStatusType.Completed, OrderStatusType.Cancelled } },
             { OrderStatusType.Shipped, new[] { OrderStatusType.Completed, OrderStatusType.Cancelled } }, // cancelled = the parcel came back
             { OrderStatusType.Completed, Array.Empty<OrderStatusType>() },

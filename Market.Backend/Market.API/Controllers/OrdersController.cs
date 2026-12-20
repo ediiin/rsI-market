@@ -1,3 +1,4 @@
+using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
 using Market.Application.Modules.Sales.Orders.Commands.Update;
@@ -47,6 +48,17 @@ public class OrdersController(ISender sender) : ControllerBase
     {
         var result = await sender.Send(query, ct);
         return result;
+    }
+
+    /// <summary>
+    /// The customer changes the payment method or currency of their own order, before it is paid.
+    /// </summary>
+    [HttpPut("{id:int}/payment")]
+    public async Task ChangePayment(int id, ChangeOrderPaymentCommand command, CancellationToken ct)
+    {
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
     }
 
     [HttpPut("{id:int}/change-status")]

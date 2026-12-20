@@ -7,6 +7,7 @@ using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Identity;
 using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.OrderTests.UnitTests;
@@ -25,7 +26,10 @@ public class OrderVariantUnitTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Each test gets a new database
             .Options;
 
-        return new DatabaseContext(options, new FakeTimeProvider());
+        var context = new DatabaseContext(options, new FakeTimeProvider());
+        context.Database.EnsureCreated(); // currencies and the EUR rate from StaticDataSeeder
+
+        return context;
     }
 
     /// <summary>Product with the price 100 and 10 pieces in stock.</summary>
@@ -54,13 +58,13 @@ public class OrderVariantUnitTests
 
     private static Task<int> CreateAsync(DatabaseContext context, params CreateOrderCommandItem[] items)
     {
-        return new CreateOrderCommandHandler(context, new FakeCurrentUser(), TimeProvider.System)
-            .Handle(new CreateOrderCommand { Items = [.. items] }, CancellationToken.None);
+        return new CreateOrderCommandHandler(context, new FakeCurrentUser(), TimeProvider.System, new CurrencyConverter(context, TimeProvider.System))
+            .Handle(new CreateOrderCommand { PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM", Items = [.. items] }, CancellationToken.None);
     }
 
     private static Task UpdateAsync(DatabaseContext context, int orderId, params UpdateOrderCommandItem[] items)
     {
-        return new UpdateOrderCommandHandler(context, new FakeCurrentUser(), TimeProvider.System)
+        return new UpdateOrderCommandHandler(context, new FakeCurrentUser(), TimeProvider.System, new CurrencyConverter(context, TimeProvider.System))
             .Handle(new UpdateOrderCommand { Id = orderId, Items = [.. items] }, CancellationToken.None);
     }
 
@@ -261,6 +265,7 @@ public class OrderVariantUnitTests
         var create = new CreateOrderCommandValidator().Validate(new CreateOrderCommand
         {
             DeliveryMethod = DeliveryMethodType.StorePickup,
+            PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
             Items =
             [
                 new CreateOrderCommandItem { ProductId = 1, VariantId = firstVariantId, Quantity = 1m },
