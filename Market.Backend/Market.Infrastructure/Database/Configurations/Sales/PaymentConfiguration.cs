@@ -15,6 +15,15 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<PaymentEntit
         builder.Property(x => x.Status).IsConcurrencyToken();
         builder.Property(x => x.Amount).IsConcurrencyToken();
 
+        // Also a concurrency token: if the customer opens a payment page at the same moment when the order
+        // is cancelled, the second save fails (409) and no open page is left for a cancelled order.
+        builder.Property(x => x.StripeSessionId)
+            .HasMaxLength(PaymentEntity.Constraints.StripeIdMaxLength)
+            .IsConcurrencyToken();
+
+        builder.Property(x => x.StripePaymentIntentId)
+            .HasMaxLength(PaymentEntity.Constraints.StripeIdMaxLength);
+
         // The same precision as in ExchangeRates, because it is a copy of that rate.
         builder.Property(x => x.ExchangeRate)
             .HasPrecision(ExchangeRateEntity.Constraints.RatePrecision, ExchangeRateEntity.Constraints.RateScale);
@@ -33,5 +42,10 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<PaymentEntit
         builder.HasIndex(x => x.OrderId)
             .IsUnique()
             .HasFilter("[IsDeleted] = 0");
+
+        // The webhook finds the payment by this id.
+        builder.HasIndex(x => x.StripeSessionId)
+            .IsUnique()
+            .HasFilter("[IsDeleted] = 0 AND [StripeSessionId] IS NOT NULL");
     }
 }

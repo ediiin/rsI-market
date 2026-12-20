@@ -1,6 +1,7 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
+using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using Market.Application.Modules.Sales.Orders.Queries.List;
 using Market.Application.Modules.Sales.Orders.Queries.ListWithItems;
@@ -60,6 +61,31 @@ public class OrderIntegrationTests
         var orderId = (await response.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["id"];
         var order = await client.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
         return (orderId, Assert.Single(order!.Items).Id);
+    }
+
+    /// <summary>Sends a message like Stripe: without a token, only with a signature.</summary>
+    private async Task<HttpResponseMessage> SendWebhookAsync(string payload, string? signature)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/Payments/webhook") { Content = new StringContent(payload) };
+        if (signature is not null)
+            request.Headers.Add("Stripe-Signature", signature);
+
+        return await _factory.CreateClient().SendAsync(request);
+    }
+
+    /// <summary>The customer opens the payment page, pays, and the webhook arrives. Returns the session id.</summary>
+    private async Task<string> PayByCardAsync(HttpClient customer, int orderId)
+    {
+        var start = await customer.PostAsync($"/Orders/{orderId}/payment/checkout", null);
+        start.EnsureSuccessStatusCode();
+        var url = (await start.Content.ReadFromJsonAsync<StartOrderPaymentCommandDto>())!.Url;
+        var sessionId = url.Split('/')[^1];
+        _factory.Payments.Pay(sessionId);
+
+        var webhook = await SendWebhookAsync(sessionId, FakePaymentGateway.ValidSignature);
+        Assert.Equal(HttpStatusCode.OK, webhook.StatusCode);
+
+        return sessionId;
     }
 
     [Fact]
@@ -190,7 +216,7 @@ public class OrderIntegrationTests
         var deleteAddress = await customer.DeleteAsync($"/UserAddresses/{addressId}");
 
         await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 2 });
-        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 3 });
+        await PayByCardAsync(customer, orderId);
         var tooEarly = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 4 });
         var shipped = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 6, Note = "Paket 123" });
         var completed = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = 4 });
@@ -215,6 +241,7 @@ public class OrderIntegrationTests
         Assert.Equal("Paket 123", forCustomer.StatusHistory[3].Note);
         Assert.All(forCustomer.StatusHistory, x => Assert.Null(x.ChangedByName));
         Assert.Equal("Edin Alibegović", forAdmin!.StatusHistory[0].ChangedByName);
+        Assert.Null(forAdmin.StatusHistory[2].ChangedByName); // paid by the webhook, not by a user
         Assert.Equal("Admin Market", forAdmin.StatusHistory[3].ChangedByName);
     }
 
@@ -233,7 +260,8 @@ public class OrderIntegrationTests
         var change = await customer.PutAsJsonAsync($"/Orders/{orderId}/payment", cardEur);
         await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
         var notPaid = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Completed });
-        var paid = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Paid });
+        var paidByHand = await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Paid });
+        await PayByCardAsync(customer, orderId);
         var tooLate = await customer.PutAsJsonAsync($"/Orders/{orderId}/payment", cardEur);
         var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
         var list = await customer.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders");
@@ -244,7 +272,7 @@ public class OrderIntegrationTests
         Assert.Equal(HttpStatusCode.NotFound, byAdmin.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, notPaid.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, paid.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, paidByHand.StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, tooLate.StatusCode);
 
         Assert.Equal("EUR", order!.Payment!.CurrencyCode);
@@ -253,6 +281,40 @@ public class OrderIntegrationTests
         Assert.Equal(PaymentStatusType.Paid, order.Payment.Status);
         Assert.Equal(PaymentStatusType.Paid, list!.Items.Single(x => x.Id == orderId).PaymentStatus);
         Assert.Equal(PaymentMethodType.Card, withItems!.Items.Single(x => x.Id == orderId).PaymentMethod);
+    }
+
+    [Fact]
+    public async Task Webhook_NeedsAValidSignature_AndCanBeRepeated()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var (orderId, _) = await CreateOrderAsync(customer, await CreateProductAsync(admin, price: 10m));
+
+        // Act
+        var notConfirmed = await customer.PostAsync($"/Orders/{orderId}/payment/checkout", null);
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
+        var byAdmin = await admin.PostAsync($"/Orders/{orderId}/payment/checkout", null);
+        var anonymous = await _factory.CreateClient().PostAsync($"/Orders/{orderId}/payment/checkout", null);
+        var sessionId = await PayByCardAsync(customer, orderId);
+        var again = await SendWebhookAsync(sessionId, FakePaymentGateway.ValidSignature);
+        var withoutSignature = await SendWebhookAsync(sessionId, null);
+        var wrongSignature = await SendWebhookAsync(sessionId, "wrong");
+        var otherMessage = await SendWebhookAsync("something else", FakePaymentGateway.ValidSignature);
+        var unknownPage = await SendWebhookAsync("cs_test_unknown", FakePaymentGateway.ValidSignature);
+        var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, notConfirmed.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, withoutSignature.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongSignature.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, otherMessage.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknownPage.StatusCode);
+        Assert.Equal(OrderStatusType.Paid, order!.Status);
+        Assert.Equal([OrderStatusType.Draft, OrderStatusType.Confirmed, OrderStatusType.Paid], order.StatusHistory.Select(x => x.Status));
     }
 
     [Fact]

@@ -33,6 +33,11 @@ public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<Progr
     /// </summary>
     public CapturingEmailSender Emails { get; } = new();
 
+    /// <summary>
+    /// Card payments in the tests never go to Stripe.
+    /// </summary>
+    public FakePaymentGateway Payments { get; } = new();
+
     // Access token per account, so every test does not have to log in again
     private readonly Dictionary<string, string> _cachedTokens = new();
 
@@ -50,6 +55,8 @@ public class CustomWebApplicationFactory<TProgram> : WebApplicationFactory<Progr
         {
             services.RemoveAll<IEmailSender>();
             services.AddSingleton<IEmailSender>(Emails);
+            services.RemoveAll<IPaymentGateway>();
+            services.AddSingleton<IPaymentGateway>(Payments);
         });
     }
 

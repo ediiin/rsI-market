@@ -3,7 +3,8 @@
 namespace Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 
 public sealed class ChangeOrderPaymentCommandHandler(
-    IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider, ICurrencyConverter currencyConverter)
+    IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider,
+    ICurrencyConverter currencyConverter, IPaymentGateway paymentGateway)
     : IRequestHandler<ChangeOrderPaymentCommand, Unit>
 {
     public async Task<Unit> Handle(ChangeOrderPaymentCommand request, CancellationToken ct)
@@ -35,6 +36,14 @@ public sealed class ChangeOrderPaymentCommandHandler(
             .Where(x => x.Code == conversion.To)
             .Select(x => x.Id)
             .FirstAsync(ct);
+
+        // An open payment page still has the old amount, so it is closed first.
+        if (order.Payment?.StripeSessionId is not null
+            && !await paymentGateway.ClosePageAsync(order.Payment.StripeSessionId, ct))
+        {
+            throw new MarketBusinessRuleException("order.payment.processing",
+                $"Narudžba {order.ReferenceNumber} je već plaćena karticom i čeka se potvrda uplate.");
+        }
 
         // An order from the time before payments gets its payment here.
         if (order.Payment is null)

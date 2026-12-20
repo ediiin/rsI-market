@@ -57,7 +57,7 @@ public class OrderStockUnitTests
         {
             ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 0m,
             DeliveryMethod = DeliveryMethodType.StorePickup,
-            Payment = new PaymentEntity { Method = PaymentMethodType.Card, Status = PaymentStatusType.Pending, CurrencyId = 1, ExchangeRate = 1m }
+            Payment = new PaymentEntity { Method = PaymentMethodType.CashOnDelivery, Status = PaymentStatusType.Pending, CurrencyId = 1, ExchangeRate = 1m }
         };
         context.Orders.Add(order);
 
@@ -76,7 +76,7 @@ public class OrderStockUnitTests
 
     private static Task ChangeStatusAsync(DatabaseContext context, int orderId, OrderStatusType status)
     {
-        return new ChangeOrderStatusCommandHandler(context, new FakeAdmin(), new FakeTimeProvider())
+        return new ChangeOrderStatusCommandHandler(context, new FakeAdmin(), new FakeTimeProvider(), new FakePaymentGateway())
             .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = status }, CancellationToken.None);
     }
 
@@ -107,7 +107,6 @@ public class OrderStockUnitTests
 
         // Act
         await ChangeStatusAsync(orderId, OrderStatusType.Confirmed);
-        await ChangeStatusAsync(orderId, OrderStatusType.Paid);
         await ChangeStatusAsync(orderId, OrderStatusType.Completed);
 
         // Assert
@@ -198,7 +197,11 @@ public class OrderStockUnitTests
         var orderId = await AddOrderAsync(OrderStatusType.Draft, (product.Id, variantId, 3m));
         await ChangeStatusAsync(orderId, OrderStatusType.Confirmed);
         if (paid)
-            await ChangeStatusAsync(orderId, OrderStatusType.Paid);
+        {
+            await using var paidContext = NewContext();
+            (await paidContext.Orders.SingleAsync()).Status = OrderStatusType.Paid;
+            await paidContext.SaveChangesAsync();
+        }
 
         // Act
         await ChangeStatusAsync(orderId, OrderStatusType.Cancelled);
@@ -250,7 +253,7 @@ public class OrderStockUnitTests
     }
 
     [Fact]
-    public async Task OneOrder_PaidAndCancelled_AtTheSameTime_OnlyTheFirstSucceeds()
+    public async Task OneOrder_CompletedAndCancelled_AtTheSameTime_OnlyTheFirstSucceeds()
     {
         // Arrange: the second administrator still sees the order as confirmed
         var product = await AddProductAsync(stock: 5);
@@ -263,7 +266,7 @@ public class OrderStockUnitTests
         await ChangeStatusAsync(orderId, OrderStatusType.Cancelled);
 
         // Assert
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangeStatusAsync(second, orderId, OrderStatusType.Paid));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangeStatusAsync(second, orderId, OrderStatusType.Completed));
     }
 
     private sealed class FakeAdmin : IAppCurrentUser

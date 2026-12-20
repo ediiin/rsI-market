@@ -30,6 +30,16 @@ public class PaymentEntity : BaseEntity
     public decimal ExchangeRate { get; set; }
 
     /// <summary>
+    /// Id of the last Stripe payment page. Null for cash and until the customer opens the page.
+    /// </summary>
+    public string? StripeSessionId { get; set; }
+
+    /// <summary>
+    /// Id of the finished payment at Stripe, needed for a refund. Null until a card is paid.
+    /// </summary>
+    public string? StripePaymentIntentId { get; set; }
+
+    /// <summary>
     /// Single source of truth for technical/business constraints.
     /// Used in validators and handlers.
     /// </summary>
@@ -40,5 +50,8 @@ public class PaymentEntity : BaseEntity
 
         /// <summary>The second currency a card can be charged in.</summary>
         public const string EurCurrencyCode = "EUR";
+
+        /// <summary>The longest id Stripe can send.</summary>
+        public const int StripeIdMaxLength = 255;
     }
 }

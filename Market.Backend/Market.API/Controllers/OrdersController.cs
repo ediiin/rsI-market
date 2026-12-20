@@ -1,5 +1,6 @@
 using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
+using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
 using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
@@ -59,6 +60,15 @@ public class OrdersController(ISender sender) : ControllerBase
         command.Id = id;
         await sender.Send(command, ct);
         // no return -> 204 No Content
+    }
+
+    /// <summary>
+    /// Address of the Stripe page on which the customer pays their own confirmed order by card.
+    /// </summary>
+    [HttpPost("{id:int}/payment/checkout")]
+    public async Task<StartOrderPaymentCommandDto> StartPayment(int id, CancellationToken ct)
+    {
+        return await sender.Send(new StartOrderPaymentCommand { Id = id }, ct);
     }
 
     [HttpPut("{id:int}/change-status")]

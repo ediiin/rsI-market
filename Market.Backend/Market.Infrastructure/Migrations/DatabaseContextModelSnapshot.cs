@@ -1759,6 +1759,15 @@ namespace Market.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("int");
 
+                    b.Property<string>("StripePaymentIntentId")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("StripeSessionId")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CurrencyId");
@@ -1766,6 +1775,10 @@ namespace Market.Infrastructure.Migrations
                     b.HasIndex("OrderId")
                         .IsUnique()
                         .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("StripeSessionId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0 AND [StripeSessionId] IS NOT NULL");
 
                     b.ToTable("Payments", (string)null);
                 });
