@@ -59,6 +59,8 @@ public class CartIntegrationTests
         var order = await employee.PostAsJsonAsync("/Orders", new
         {
             DeliveryMethod = DeliveryMethodType.StorePickup,
+            PaymentMethod = 1,
+            CurrencyCode = "BAM",
             Items = new[] { new { ProductId = orderedId, Quantity = 2 } }
         });
         var after = await employee.GetFromJsonAsync<GetCartQueryDto>("/Cart");

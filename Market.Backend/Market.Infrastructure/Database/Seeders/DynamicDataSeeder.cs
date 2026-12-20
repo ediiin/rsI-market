@@ -45,6 +45,7 @@ public static class DynamicDataSeeder
         await SeedUserAddressesAsync(context);
         await SeedOrdersAsync(context);
         await SeedDemoBuyerAsync(context);
+        await SeedPaymentsAsync(context);
         await SeedReviewsAsync(context);
         await SeedReviewReactionsAsync(context);
         await SeedFavoritesAsync(context);
@@ -1214,6 +1215,47 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine("✅ Dynamic seed: demo buyer added.");
+    }
+
+    /// <summary>
+    /// Payments of the demo orders (ORD-0001 to ORD-0007). Runs only while there are no payments, so an existing
+    /// database gets them too. Other old orders stay without a payment.
+    /// </summary>
+    private static async Task SeedPaymentsAsync(DatabaseContext context)
+    {
+        if (await context.Payments.AnyAsync())
+            return;
+
+        string[] referenceNumbers = ["ORD-0001", "ORD-0002", "ORD-0003", "ORD-0004", "ORD-0005", "ORD-0006", "ORD-0007"];
+        var orders = await context.Orders
+            .Where(x => referenceNumbers.Contains(x.ReferenceNumber))
+            .ToListAsync();
+
+        var currencyIds = await context.Currencies.ToDictionaryAsync(x => x.Code, x => x.Id);
+
+        foreach (var order in orders)
+        {
+            // ORD-0004 (draft) and ORD-0005 (cancelled) are cash, ORD-0003 and ORD-0006 are cards in EUR.
+            bool isCash = order.PaidAtUtc is null && order.ReferenceNumber is ("ORD-0004" or "ORD-0005");
+            bool isEur = order.ReferenceNumber is "ORD-0003" or "ORD-0006";
+            decimal rate = isEur ? ExchangeRateEntity.EurRateToBam : 1m;
+
+            context.Payments.Add(new PaymentEntity
+            {
+                OrderId = order.Id,
+                Method = isCash ? PaymentMethodType.CashOnDelivery : PaymentMethodType.Card,
+                Status = order.PaidAtUtc is not null ? PaymentStatusType.Paid
+                    : order.Status == OrderStatusType.Cancelled ? PaymentStatusType.Cancelled
+                    : PaymentStatusType.Pending,
+                CurrencyId = currencyIds[isEur ? PaymentEntity.Constraints.EurCurrencyCode : PaymentEntity.Constraints.BaseCurrencyCode],
+                Amount = Math.Round(order.TotalAmount / rate, 2, MidpointRounding.AwayFromZero),
+                ExchangeRate = rate
+            });
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine($"✅ Dynamic seed: {orders.Count} demo payments added.");
     }
 
     /// <summary>

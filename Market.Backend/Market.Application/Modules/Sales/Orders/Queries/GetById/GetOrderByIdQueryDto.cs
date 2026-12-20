@@ -25,6 +25,9 @@ public sealed class GetOrderByIdQueryDto
     /// <summary>B2B quote the order was made from, or null for a normal order.</summary>
     public required int? B2BQuoteId { get; set; }
 
+    /// <summary>Null only for orders from the time before payments.</summary>
+    public required GetByIdOrderQueryDtoPayment? Payment { get; set; }
+
     public required List<GetByIdOrderQueryDtoItem> Items { get; set; }
 
     /// <summary>All statuses of the order, oldest first.</summary>
@@ -47,6 +50,19 @@ public sealed class GetByIdOrderQueryDtoAddress
     public required string City { get; set; }
     public required string PostalCode { get; set; }
     public required string Country { get; set; }
+}
+
+public sealed class GetByIdOrderQueryDtoPayment
+{
+    public required PaymentMethodType Method { get; set; }
+    public required PaymentStatusType Status { get; set; }
+    public required string CurrencyCode { get; set; }
+
+    /// <summary>Amount in <see cref="CurrencyCode"/>.</summary>
+    public required decimal Amount { get; set; }
+
+    /// <summary>How many KM one unit of the currency is worth; 1 for KM.</summary>
+    public required decimal ExchangeRate { get; set; }
 }
 
 public sealed class GetByIdOrderQueryDtoStatus

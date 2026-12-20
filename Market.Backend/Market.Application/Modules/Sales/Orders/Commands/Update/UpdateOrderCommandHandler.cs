@@ -2,7 +2,8 @@
 
 namespace Market.Application.Modules.Sales.Orders.Commands.Update;
 
-public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider)
+public class UpdateOrderCommandHandler(
+    IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider, ICurrencyConverter currencyConverter)
     : IRequestHandler<UpdateOrderCommand, int>
 {
     public async Task<int> Handle(UpdateOrderCommand request, CancellationToken ct)
@@ -19,6 +20,7 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
         }
 
         var order = await q
+            .Include(x => x.Payment).ThenInclude(x => x!.Currency)
             .FirstOrDefaultAsync(ct);
 
         if (order is null)
@@ -247,6 +249,19 @@ public class UpdateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             }
 
             order.TotalAmount += RoundMoney(orderItem.Total);
+        }
+        #endregion
+
+        #region Update the payment
+
+        // The payment follows the new total, with the rate valid now. An old order can be without a payment.
+        if (order.Payment is not null)
+        {
+            var conversion = await currencyConverter.ConvertAsync(
+                order.TotalAmount, PaymentEntity.Constraints.BaseCurrencyCode, order.Payment.Currency.Code, nowUtc, ct);
+
+            order.Payment.Amount = conversion.ConvertedAmount;
+            order.Payment.ExchangeRate = conversion.ToRateToBase;
         }
         #endregion
 

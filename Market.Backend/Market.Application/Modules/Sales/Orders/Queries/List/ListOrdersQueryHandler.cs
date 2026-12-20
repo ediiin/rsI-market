@@ -45,6 +45,8 @@ public sealed class ListOrdersQueryHandler(IAppDbContext ctx, IAppCurrentUser cu
                 Status = x.Status,
                 TotalAmount = x.TotalAmount,
                 Note = x.Note,
+                PaymentMethod = x.Payment == null ? null : x.Payment.Method,
+                PaymentStatus = x.Payment == null ? null : x.Payment.Status,
             });
 
         return await PageResult<ListOrdersQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);

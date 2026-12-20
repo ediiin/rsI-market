@@ -51,11 +51,11 @@ public class B2BQuoteAcceptIntegrationTests
         var id = await CreateOfferedQuoteAsync(admin, employee);
 
         // Act
-        var invalid = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.Courier });
-        var byEmployee = await employee.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup });
-        var accept = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup });
+        var invalid = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.Courier, PaymentMethod = 2, CurrencyCode = "EUR" });
+        var byEmployee = await employee.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup, PaymentMethod = 2, CurrencyCode = "EUR" });
+        var accept = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup, PaymentMethod = 2, CurrencyCode = "EUR" });
         var orderId = (await accept.Content.ReadFromJsonAsync<Dictionary<string, int>>())!["orderId"];
-        var acceptAgain = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup });
+        var acceptAgain = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup, PaymentMethod = 2, CurrencyCode = "EUR" });
         var order = await admin.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
         var quote = await admin.GetFromJsonAsync<GetB2BQuoteByIdQueryDto>($"/B2BQuotes/{id}");
         var edit = await admin.PutAsJsonAsync($"/Orders/{orderId}", new
@@ -74,6 +74,7 @@ public class B2BQuoteAcceptIntegrationTests
         Assert.Equal(id, order.B2BQuoteId);
         Assert.Equal(0m, order.DeliveryPrice);
         Assert.Equal(quote!.TotalAmount, order.TotalAmount);
+        Assert.Equal("EUR", order.Payment!.CurrencyCode);
         Assert.Equal(0.12m, Assert.Single(order.Items).DiscountPercent);
         Assert.Equal(B2BQuoteStatus.Accepted, quote.Status);
         Assert.Equal(orderId, quote.OrderId);
@@ -92,7 +93,7 @@ public class B2BQuoteAcceptIntegrationTests
 
         // Act
         var decline = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/decline", new { Note = "Predskupo" });
-        var acceptAfter = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup });
+        var acceptAfter = await admin.PutAsJsonAsync($"/B2BQuotes/{id}/accept", new { DeliveryMethod = DeliveryMethodType.StorePickup, PaymentMethod = 2, CurrencyCode = "EUR" });
         var quote = await admin.GetFromJsonAsync<GetB2BQuoteByIdQueryDto>($"/B2BQuotes/{id}");
 
         // Assert

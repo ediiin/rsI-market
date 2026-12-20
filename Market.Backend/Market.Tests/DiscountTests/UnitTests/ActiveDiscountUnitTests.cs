@@ -6,6 +6,8 @@ using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
 using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Domain.Entities.Catalog;
+using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.DiscountTests.UnitTests;
@@ -26,7 +28,10 @@ public class ActiveDiscountUnitTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Each test gets a new database
             .Options;
 
-        return new DatabaseContext(options, _clock);
+        var context = new DatabaseContext(options, _clock);
+        context.Database.EnsureCreated(); // currencies and the EUR rate from StaticDataSeeder
+
+        return context;
     }
 
     private static async Task<ProductEntity> AddProductAsync(DatabaseContext context, ProductCategoryEntity category, string sku = "SKU-1")
@@ -56,8 +61,9 @@ public class ActiveDiscountUnitTests
 
     private Task<int> CreateOrderAsync(DatabaseContext context, int productId, decimal quantity = 1m)
     {
-        return new CreateOrderCommandHandler(context, new FakeCurrentUser(), _clock).Handle(new CreateOrderCommand
+        return new CreateOrderCommandHandler(context, new FakeCurrentUser(), _clock, new CurrencyConverter(context, _clock)).Handle(new CreateOrderCommand
         {
+            PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
             Items = [new CreateOrderCommandItem { ProductId = productId, Quantity = quantity }]
         }, CancellationToken.None);
     }
@@ -193,7 +199,7 @@ public class ActiveDiscountUnitTests
         await context.SaveChangesAsync();
         var before = await context.OrderItems.AsNoTracking().SingleAsync(x => x.OrderId == orderId);
 
-        await new UpdateOrderCommandHandler(context, new FakeCurrentUser(), _clock).Handle(new UpdateOrderCommand
+        await new UpdateOrderCommandHandler(context, new FakeCurrentUser(), _clock, new CurrencyConverter(context, _clock)).Handle(new UpdateOrderCommand
         {
             Id = orderId,
             Items = [new UpdateOrderCommandItem { Id = before.Id, ProductId = product.Id, Quantity = 2m }]

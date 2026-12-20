@@ -3,7 +3,8 @@ using System.Globalization;
 
 namespace Market.Application.Modules.Sales.Orders.Commands.Create;
 
-public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider)
+public class CreateOrderCommandHandler(
+    IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider, ICurrencyConverter currencyConverter)
     : IRequestHandler<CreateOrderCommand, int>
 {
     public async Task<int> Handle(CreateOrderCommand request, CancellationToken ct)
@@ -176,6 +177,28 @@ public class CreateOrderCommandHandler(IAppDbContext ctx, IAppCurrentUser curren
             ctx.OrderItems.Add(orderItem);
             order.TotalAmount += RoundMoney(orderItem.Total);
         }
+        #endregion
+
+        #region Create the payment
+
+        // Prices and orders stay in KM, only the payment is converted. The applied rate is saved with it.
+        var conversion = await currencyConverter.ConvertAsync(
+            order.TotalAmount, PaymentEntity.Constraints.BaseCurrencyCode, request.CurrencyCode!, nowUtc, ct);
+
+        int currencyId = await ctx.Currencies
+            .Where(x => x.Code == conversion.To)
+            .Select(x => x.Id)
+            .FirstAsync(ct);
+
+        ctx.Payments.Add(new PaymentEntity
+        {
+            Order = order,
+            Method = request.PaymentMethod!.Value,
+            Status = PaymentStatusType.Pending,
+            CurrencyId = currencyId,
+            Amount = conversion.ConvertedAmount,
+            ExchangeRate = conversion.ToRateToBase
+        });
         #endregion
 
         #region Remove the ordered items from the cart

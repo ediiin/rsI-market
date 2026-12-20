@@ -10,6 +10,7 @@ using Market.Application.Modules.Sales.Orders.Commands.Create;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Identity;
 using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.CartTests.UnitTests;
@@ -35,7 +36,10 @@ public class CartUnitTests
             .UseInMemoryDatabase(_databaseName)
             .Options;
 
-        return new DatabaseContext(options, _clock);
+        var context = new DatabaseContext(options, _clock);
+        context.Database.EnsureCreated(); // currencies and the EUR rate from StaticDataSeeder
+
+        return context;
     }
 
     private async Task AddUsersAndCategoryAsync()
@@ -297,9 +301,10 @@ public class CartUnitTests
         // Act: the saved product is ordered too, but it was not ordered from the cart
         await using (var context = NewContext())
         {
-            await new CreateOrderCommandHandler(context, new FakeUser(_customerId), _clock).Handle(new CreateOrderCommand
+            await new CreateOrderCommandHandler(context, new FakeUser(_customerId), _clock, new CurrencyConverter(context, _clock)).Handle(new CreateOrderCommand
             {
                 DeliveryMethod = DeliveryMethodType.StorePickup,
+                PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
                 Items =
                 [
                     new CreateOrderCommandItem { ProductId = orderedId, Quantity = 2 },

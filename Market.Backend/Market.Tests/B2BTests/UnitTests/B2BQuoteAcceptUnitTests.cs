@@ -10,6 +10,7 @@ using Market.Domain.Entities.B2B;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Identity;
 using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.B2BTests.UnitTests;
@@ -37,7 +38,10 @@ public class B2BQuoteAcceptUnitTests
             .UseInMemoryDatabase(_databaseName)
             .Options;
 
-        return new DatabaseContext(options, _clock);
+        var context = new DatabaseContext(options, _clock);
+        context.Database.EnsureCreated(); // currencies and the EUR rate from StaticDataSeeder
+
+        return context;
     }
 
     private async Task AddUsersAndCategoryAsync()
@@ -128,11 +132,13 @@ public class B2BQuoteAcceptUnitTests
     private async Task<int> AcceptAsync(int quoteId, int? userId = null, bool courier = true)
     {
         await using var context = NewContext();
-        return await new AcceptB2BQuoteCommandHandler(context, new FakeUser(userId ?? _customerId), _clock).Handle(new AcceptB2BQuoteCommand
+        return await new AcceptB2BQuoteCommandHandler(context, new FakeUser(userId ?? _customerId), _clock, new CurrencyConverter(context, _clock)).Handle(new AcceptB2BQuoteCommand
         {
             Id = quoteId,
             DeliveryMethod = courier ? DeliveryMethodType.Courier : DeliveryMethodType.StorePickup,
             AddressId = courier ? _addressId : null,
+            PaymentMethod = PaymentMethodType.Card,
+            CurrencyCode = "EUR",
             Note = " Dostava ujutro "
         }, CancellationToken.None);
     }
@@ -168,7 +174,7 @@ public class B2BQuoteAcceptUnitTests
 
         // Assert
         await using var assertContext = NewContext();
-        var order = await assertContext.Orders.Include(x => x.Items).Include(x => x.StatusHistory).SingleAsync(x => x.Id == orderId);
+        var order = await assertContext.Orders.Include(x => x.Items).Include(x => x.StatusHistory).Include(x => x.Payment).SingleAsync(x => x.Id == orderId);
         Assert.Equal(OrderStatusType.Draft, order.Status);
         Assert.Equal(quoteId, order.B2BQuoteId);
         Assert.Equal(_customerId, order.MarketUserId);
@@ -178,6 +184,9 @@ public class B2BQuoteAcceptUnitTests
         Assert.Equal("Dostava ujutro", order.Note);
         Assert.Equal(1200m, order.TotalAmount);
         Assert.StartsWith("ORD-20261218-", order.ReferenceNumber);
+        Assert.Equal(613.55m, order.Payment!.Amount); // 1200 / 1.95583
+        Assert.Equal(1.95583m, order.Payment.ExchangeRate);
+        Assert.Equal(PaymentStatusType.Pending, order.Payment.Status);
         Assert.Equal([8m, 10m], order.Items.OrderBy(x => x.Id).Select(x => x.Quantity));
         Assert.Equal([0.05m, 0.12m], order.Items.OrderBy(x => x.Id).Select(x => x.DiscountPercent!.Value));
         Assert.Equal([760m, 440m], order.Items.OrderBy(x => x.Id).Select(x => x.Total));
@@ -283,7 +292,7 @@ public class B2BQuoteAcceptUnitTests
         // Act
         await using var context = NewContext();
         var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() =>
-            new UpdateOrderCommandHandler(context, new FakeUser(_customerId), _clock).Handle(new UpdateOrderCommand
+            new UpdateOrderCommandHandler(context, new FakeUser(_customerId), _clock, new CurrencyConverter(context, _clock)).Handle(new UpdateOrderCommand
             {
                 Id = orderId,
                 Items = [new UpdateOrderCommandItem { ProductId = firstProductId, Quantity = 1 }]
@@ -302,7 +311,10 @@ public class B2BQuoteAcceptUnitTests
     public void AcceptValidator_DeliveryRules(DeliveryMethodType? method, int? addressId, bool isValid)
     {
         // Act
-        var result = new AcceptB2BQuoteCommandValidator().Validate(new AcceptB2BQuoteCommand { Id = 1, DeliveryMethod = method, AddressId = addressId });
+        var result = new AcceptB2BQuoteCommandValidator().Validate(new AcceptB2BQuoteCommand
+        {
+            Id = 1, DeliveryMethod = method, AddressId = addressId, PaymentMethod = PaymentMethodType.Card, CurrencyCode = "EUR"
+        });
 
         // Assert
         Assert.Equal(isValid, result.IsValid);

@@ -4,7 +4,8 @@ using System.Globalization;
 
 namespace Market.Application.Modules.B2B.B2BQuotes.Commands.Accept;
 
-public sealed class AcceptB2BQuoteCommandHandler(IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider)
+public sealed class AcceptB2BQuoteCommandHandler(
+    IAppDbContext ctx, IAppCurrentUser currentUser, TimeProvider timeProvider, ICurrencyConverter currencyConverter)
     : IRequestHandler<AcceptB2BQuoteCommand, int>
 {
     public async Task<int> Handle(AcceptB2BQuoteCommand request, CancellationToken ct)
@@ -116,6 +117,25 @@ public sealed class AcceptB2BQuoteCommandHandler(IAppDbContext ctx, IAppCurrentU
             // Same rounding as in the offer, so the order total equals the quote total.
             order.TotalAmount += total;
         }
+
+        // Prices and orders stay in KM, only the payment is converted. The applied rate is saved with it.
+        var conversion = await currencyConverter.ConvertAsync(
+            order.TotalAmount, PaymentEntity.Constraints.BaseCurrencyCode, request.CurrencyCode!, nowUtc, ct);
+
+        int currencyId = await ctx.Currencies
+            .Where(x => x.Code == conversion.To)
+            .Select(x => x.Id)
+            .FirstAsync(ct);
+
+        ctx.Payments.Add(new PaymentEntity
+        {
+            Order = order,
+            Method = request.PaymentMethod!.Value,
+            Status = PaymentStatusType.Pending,
+            CurrencyId = currencyId,
+            Amount = conversion.ConvertedAmount,
+            ExchangeRate = conversion.ToRateToBase
+        });
 
         quote.Status = B2BQuoteStatus.Accepted;
 

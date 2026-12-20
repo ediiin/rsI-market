@@ -6,6 +6,7 @@ using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Identity;
 using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.OrderTests.UnitTests;
@@ -30,7 +31,10 @@ public class OrderDeliveryUnitTests
             .UseInMemoryDatabase(_databaseName)
             .Options;
 
-        return new DatabaseContext(options, _clock);
+        var context = new DatabaseContext(options, _clock);
+        context.Database.EnsureCreated(); // currencies and the EUR rate from StaticDataSeeder
+
+        return context;
     }
 
     /// <summary>Product with the price 100 and 10 pieces in stock.</summary>
@@ -66,10 +70,11 @@ public class OrderDeliveryUnitTests
     private async Task<int> CreateAsync(int productId, DeliveryMethodType? method, int? addressId = null)
     {
         await using var context = NewContext();
-        return await new CreateOrderCommandHandler(context, new FakeUser(CustomerId, false), _clock).Handle(new CreateOrderCommand
+        return await new CreateOrderCommandHandler(context, new FakeUser(CustomerId, false), _clock, new CurrencyConverter(context, _clock)).Handle(new CreateOrderCommand
         {
             DeliveryMethod = method,
             AddressId = addressId,
+            PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
             Items = [new CreateOrderCommandItem { ProductId = productId, Quantity = 1m }]
         }, CancellationToken.None);
     }
@@ -79,7 +84,7 @@ public class OrderDeliveryUnitTests
     {
         await using var context = NewContext();
         var user = asAdmin ? new FakeUser(AdminId, true) : new FakeUser(CustomerId, false);
-        await new UpdateOrderCommandHandler(context, user, _clock).Handle(new UpdateOrderCommand
+        await new UpdateOrderCommandHandler(context, user, _clock, new CurrencyConverter(context, _clock)).Handle(new UpdateOrderCommand
         {
             Id = orderId,
             DeliveryMethod = method,
@@ -340,7 +345,7 @@ public class OrderDeliveryUnitTests
         // Act
         var create = new CreateOrderCommandValidator().Validate(new CreateOrderCommand
         {
-            DeliveryMethod = (DeliveryMethodType?)method, AddressId = addressId,
+            DeliveryMethod = (DeliveryMethodType?)method, AddressId = addressId, PaymentMethod = PaymentMethodType.Card, CurrencyCode = "BAM",
             Items = [new CreateOrderCommandItem { ProductId = 1, Quantity = 1m }]
         });
         var update = new UpdateOrderCommandValidator().Validate(new UpdateOrderCommand
