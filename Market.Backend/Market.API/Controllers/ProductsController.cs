@@ -7,6 +7,7 @@ using Market.Application.Modules.Catalog.Products.Commands.Update;
 using Market.Application.Modules.Catalog.Products.Queries.GetById;
 using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
+using Market.Application.Modules.Catalog.Products.Queries.Suggestions;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Create;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Delete;
 using Market.Application.Modules.Catalog.ProductSpecifications.Commands.Update;
@@ -80,6 +81,16 @@ public class ProductsController(ISender sender) : ControllerBase
     /// Option attributes that exist in the shop (e.g. Boja = Crna), each pair once. The client offers them
     /// as filters for <c>GET /Products?attributeName=...&amp;attributeValue=...</c>.
     /// </summary>
+    /// <summary>
+    /// At most 8 products whose name contains the typed text, for the list under the search box.
+    /// </summary>
+    [HttpGet("suggestions")]
+    [AllowAnonymous]
+    public async Task<List<ListProductSuggestionsQueryDto>> Suggestions([FromQuery] ListProductSuggestionsQuery query, CancellationToken ct)
+    {
+        return await sender.Send(query, ct);
+    }
+
     [HttpGet("variant-attributes")]
     [AllowAnonymous]
     public async Task<PageResult<ListProductVariantAttributesQueryDto>> ListVariantAttributes(

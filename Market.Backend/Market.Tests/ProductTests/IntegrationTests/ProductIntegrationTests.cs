@@ -3,6 +3,7 @@ using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Catalog.ProductImages.Commands.Create;
 using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Catalog.Products.Queries.NameAvailability;
+using Market.Application.Modules.Catalog.Products.Queries.Suggestions;
 using Market.Domain.Entities.Catalog;
 using Market.Shared.Dtos;
 using System.Net;
@@ -87,6 +88,28 @@ public class ProductIntegrationTests
         var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
         Assert.Equal("entity.error", error!.Code);
         Assert.Equal("Proizvod sa ovim nazivom već postoji.", error.Message);
+    }
+
+    [Fact]
+    public async Task Suggestions_WithoutLogin_OnlyEnabledProducts()
+    {
+        // Arrange: a unique word, so products from other tests do not get in the way
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var anonymous = _factory.CreateClient();
+        var word = $"Sug{Guid.NewGuid():N}"[..12];
+        await CreateProductAsync(admin, $"Monitor {word}", isEnabled: true);
+        await CreateProductAsync(admin, $"{word} Pro", isEnabled: true);
+        await CreateProductAsync(admin, $"{word} Hidden", isEnabled: false);
+
+        // Act
+        var suggestions = await anonymous.GetFromJsonAsync<List<ListProductSuggestionsQueryDto>>($"/Products/suggestions?term={word}");
+        var forAdmin = await admin.GetFromJsonAsync<List<ListProductSuggestionsQueryDto>>($"/Products/suggestions?term={word}");
+        var tooShort = await anonymous.GetAsync("/Products/suggestions?term=a");
+
+        // Assert
+        Assert.Equal([$"{word} Pro", $"Monitor {word}"], suggestions!.Select(x => x.Name));
+        Assert.Equal(suggestions.Select(x => x.Id), forAdmin!.Select(x => x.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
     }
 
     [Fact]
