@@ -63,6 +63,9 @@ public sealed class GetByIdOrderQueryDtoPayment
 
     /// <summary>How many KM one unit of the currency is worth; 1 for KM.</summary>
     public required decimal ExchangeRate { get; set; }
+
+    /// <summary>When the money went back to the card; null when there was no refund.</summary>
+    public required DateTime? RefundedAtUtc { get; set; }
 }
 
 public sealed class GetByIdOrderQueryDtoStatus

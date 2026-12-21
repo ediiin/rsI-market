@@ -40,6 +40,16 @@ public class PaymentEntity : BaseEntity
     public string? StripePaymentIntentId { get; set; }
 
     /// <summary>
+    /// When the money went back to the card. Null until a refund.
+    /// </summary>
+    public DateTime? RefundedAtUtc { get; set; }
+
+    /// <summary>
+    /// Id of the refund at Stripe, to find it in the Stripe Dashboard. Null until a refund.
+    /// </summary>
+    public string? StripeRefundId { get; set; }
+
+    /// <summary>
     /// Single source of truth for technical/business constraints.
     /// Used in validators and handlers.
     /// </summary>

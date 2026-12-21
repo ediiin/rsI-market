@@ -13,8 +13,17 @@ public sealed class FakePaymentGateway : IPaymentGateway
     public const string ValidSignature = "valid";
 
     private readonly ConcurrentDictionary<string, FakePage> _pages = new();
+    private readonly ConcurrentDictionary<string, string> _refunds = new();
 
     public int PageCount => _pages.Count;
+
+    /// <summary>How many payments were sent back; one payment is counted once, like at Stripe.</summary>
+    public int RefundCount => _refunds.Count;
+
+    public decimal? LastRefundAmount { get; private set; }
+
+    /// <summary>When true, Stripe does not accept refunds.</summary>
+    public bool RefuseRefunds { get; set; }
 
     public Task<PaymentPage> CreatePageAsync(int orderId, string referenceNumber, decimal amount, string currencyCode, CancellationToken ct = default)
     {
@@ -49,6 +58,17 @@ public sealed class FakePaymentGateway : IPaymentGateway
         return _pages.TryGetValue(payload, out var page)
             ? new CompletedPayment(payload, "pi_" + payload, page.Amount, page.CurrencyCode)
             : new CompletedPayment(payload, "pi_" + payload, 1m, "BAM");
+    }
+
+    public Task<string> RefundAsync(string paymentIntentId, decimal amount, CancellationToken ct = default)
+    {
+        if (RefuseRefunds)
+            throw new MarketBusinessRuleException("payment.refund.failed", "Stripe nije prihvatio povrat novca.");
+
+        LastRefundAmount = amount;
+
+        // The same payment always gets the same refund, like the idempotency key at Stripe.
+        return Task.FromResult(_refunds.GetOrAdd(paymentIntentId, _ => $"re_{Guid.NewGuid():N}"));
     }
 
     /// <summary>The customer pays on the page. The webhook is not sent yet.</summary>

@@ -30,6 +30,12 @@ public interface IPaymentGateway
     /// Returns null for messages that are not about a finished payment.
     /// </summary>
     CompletedPayment? ReadWebhook(string payload, string signature);
+
+    /// <summary>
+    /// Sends the amount back to the card and returns the id of the refund.
+    /// A repeated call for the same payment returns the same refund, so the money never goes back twice.
+    /// </summary>
+    Task<string> RefundAsync(string paymentIntentId, decimal amount, CancellationToken ct = default);
 }
 
 /// <param name="SessionId">Id of the page at the payment service.</param>

@@ -318,6 +318,38 @@ public class OrderIntegrationTests
     }
 
     [Fact]
+    public async Task Refund_OnlyTheAdmin_AfterTheOrderIsCancelled()
+    {
+        // Arrange: paid by card
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var employee = await _factory.GetAuthenticatedClientAsync(
+            CustomWebApplicationFactory<Program>.EmployeeEmail, CustomWebApplicationFactory<Program>.EmployeePassword);
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var (orderId, _) = await CreateOrderAsync(customer, await CreateProductAsync(admin, price: 10m));
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
+        await PayByCardAsync(customer, orderId);
+
+        // Act
+        var notCancelled = await admin.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Cancelled });
+        var byEmployee = await employee.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var byCustomer = await customer.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var refunded = await admin.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var again = await admin.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, notCancelled.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byEmployee.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, byCustomer.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, refunded.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(PaymentStatusType.Refunded, order!.Payment!.Status);
+        Assert.NotNull(order.Payment.RefundedAtUtc);
+        Assert.Equal(OrderStatusType.Cancelled, order.Status);
+    }
+
+    [Fact]
     public async Task Employee_SeesAllOrdersAndChangesTheStatus_ButNotTheItems()
     {
         // Arrange: the order belongs to a customer

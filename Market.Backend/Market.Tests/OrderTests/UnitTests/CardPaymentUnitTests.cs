@@ -2,6 +2,7 @@
 using Market.Application.Common.Exceptions;
 using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 using Market.Application.Modules.Sales.Orders.Commands.ConfirmPayment;
+using Market.Application.Modules.Sales.Orders.Commands.RefundPayment;
 using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
 using Market.Domain.Entities.Sales;
@@ -12,7 +13,8 @@ namespace Market.Tests.OrderTests.UnitTests;
 
 /// <summary>
 /// Card payment: the customer gets the address of a payment page, only the webhook marks the order as paid,
-/// and an open page is closed when the payment is changed or the order is cancelled.
+/// an open page is closed when the payment is changed or the order is cancelled,
+/// and the admin refunds a cancelled paid order.
 /// </summary>
 public class CardPaymentUnitTests
 {
@@ -78,6 +80,27 @@ public class CardPaymentUnitTests
         await using var context = NewContext();
         await new ChangeOrderStatusCommandHandler(context, new FakeUser(AdminId, true), _clock, _gateway)
             .Handle(new ChangeOrderStatusCommand { Id = orderId, NewStatus = OrderStatusType.Cancelled }, CancellationToken.None);
+    }
+
+    /// <summary>The order was paid by card and then cancelled; the money is still with the shop.</summary>
+    private async Task<int> AddPaidAndCancelledOrderAsync(PaymentMethodType method = PaymentMethodType.Card, PaymentStatusType paymentStatus = PaymentStatusType.Paid)
+    {
+        var orderId = await AddOrderAsync(OrderStatusType.Cancelled, method);
+
+        await using var context = NewContext();
+        var payment = await context.Payments.SingleAsync(x => x.OrderId == orderId);
+        payment.Status = paymentStatus;
+        payment.StripePaymentIntentId = method == PaymentMethodType.Card ? $"pi_{orderId}" : null;
+        await context.SaveChangesAsync();
+
+        return orderId;
+    }
+
+    private async Task RefundAsync(int orderId)
+    {
+        await using var context = NewContext();
+        await new RefundOrderPaymentCommandHandler(context, _clock, _gateway)
+            .Handle(new RefundOrderPaymentCommand { Id = orderId }, CancellationToken.None);
     }
 
     private async Task<OrderEntity> GetOrderAsync(int orderId)
@@ -249,6 +272,104 @@ public class CardPaymentUnitTests
         // Assert: the page for 51.13 EUR stays valid
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangePaymentAsync(context, orderId));
         Assert.Equal(51.13m, (await GetOrderAsync(orderId)).Payment!.Amount);
+    }
+
+    [Fact]
+    public async Task Refund_CancelledPaidOrder_SendsTheWholeAmountBack()
+    {
+        // Arrange
+        var orderId = await AddPaidAndCancelledOrderAsync();
+
+        // Act
+        await RefundAsync(orderId);
+
+        // Assert
+        var order = await GetOrderAsync(orderId);
+        Assert.Equal(PaymentStatusType.Refunded, order.Payment!.Status);
+        Assert.Equal(_clock.GetUtcNow().UtcDateTime, order.Payment.RefundedAtUtc);
+        Assert.StartsWith("re_", order.Payment.StripeRefundId);
+        Assert.Equal(51.13m, _gateway.LastRefundAmount);
+        Assert.Equal(1, _gateway.RefundCount);
+        Assert.Equal(OrderStatusType.Cancelled, order.Status);
+    }
+
+    [Theory]
+    [InlineData(OrderStatusType.Confirmed, PaymentMethodType.Card, PaymentStatusType.Pending, "order.refund.notCancelled")]
+    [InlineData(OrderStatusType.Cancelled, PaymentMethodType.Card, PaymentStatusType.Cancelled, "order.refund.notPaidByCard")]
+    [InlineData(OrderStatusType.Cancelled, PaymentMethodType.CashOnDelivery, PaymentStatusType.Cancelled, "order.refund.notPaidByCard")]
+    public async Task Refund_OrderThatIsNotACancelledCardPayment_ThrowsBusinessRule(
+        OrderStatusType status, PaymentMethodType method, PaymentStatusType paymentStatus, string code)
+    {
+        // Arrange
+        var orderId = status == OrderStatusType.Cancelled
+            ? await AddPaidAndCancelledOrderAsync(method, paymentStatus)
+            : await AddOrderAsync(status, method);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => RefundAsync(orderId));
+
+        // Assert
+        Assert.Equal(code, ex.Code);
+        Assert.Equal(0, _gateway.RefundCount);
+    }
+
+    [Fact]
+    public async Task Refund_Twice_SendsTheMoneyBackOnlyOnce()
+    {
+        // Arrange
+        var orderId = await AddPaidAndCancelledOrderAsync();
+        await RefundAsync(orderId);
+
+        // Act
+        var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => RefundAsync(orderId));
+
+        // Assert
+        Assert.Equal("order.refund.alreadyRefunded", ex.Code);
+        Assert.Equal(1, _gateway.RefundCount);
+    }
+
+    [Fact]
+    public async Task Refund_StripeRefuses_PaymentStaysPaid()
+    {
+        // Arrange
+        var orderId = await AddPaidAndCancelledOrderAsync();
+        _gateway.RefuseRefunds = true;
+
+        // Act
+        var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => RefundAsync(orderId));
+
+        // Assert
+        Assert.Equal("payment.refund.failed", ex.Code);
+        var payment = (await GetOrderAsync(orderId)).Payment!;
+        Assert.Equal(PaymentStatusType.Paid, payment.Status);
+        Assert.Null(payment.RefundedAtUtc);
+    }
+
+    [Fact]
+    public async Task Refund_TwoClicksAtTheSameTime_SecondIsNotSaved_AndStripeRefundsOnce()
+    {
+        // Arrange: both requests have read the payment as Paid
+        var orderId = await AddPaidAndCancelledOrderAsync();
+        await using var first = NewContext();
+        await using var second = NewContext();
+        await first.Orders.Include(x => x.Payment).SingleAsync();
+        await second.Orders.Include(x => x.Payment).SingleAsync();
+
+        // Act
+        await new RefundOrderPaymentCommandHandler(first, _clock, _gateway)
+            .Handle(new RefundOrderPaymentCommand { Id = orderId }, CancellationToken.None);
+
+        // Assert
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => new RefundOrderPaymentCommandHandler(second, _clock, _gateway)
+            .Handle(new RefundOrderPaymentCommand { Id = orderId }, CancellationToken.None));
+        Assert.Equal(1, _gateway.RefundCount);
+    }
+
+    [Fact]
+    public async Task Refund_UnknownOrder_IsNotFound()
+    {
+        // Act & Assert
+        await Assert.ThrowsAsync<MarketNotFoundException>(() => RefundAsync(999));
     }
 
     private sealed class FakeUser(int userId, bool isAdmin) : IAppCurrentUser

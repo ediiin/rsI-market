@@ -52,28 +52,28 @@ public sealed class StripePaymentGateway(
             ]
         };
 
-        var session = await CallStripeAsync(service => service.CreateAsync(options, cancellationToken: ct), ct);
+        var session = await CallStripeAsync(client => new SessionService(client).CreateAsync(options, cancellationToken: ct), ct);
 
         return new PaymentPage(session.Id, session.Url, IsPaid: false);
     }
 
     public async Task<PaymentPage> GetPageAsync(string sessionId, CancellationToken ct = default)
     {
-        var session = await CallStripeAsync(service => service.GetAsync(sessionId, cancellationToken: ct), ct);
+        var session = await CallStripeAsync(client => new SessionService(client).GetAsync(sessionId, cancellationToken: ct), ct);
 
         return new PaymentPage(session.Id, session.Status == "open" ? session.Url : null, session.PaymentStatus == "paid");
     }
 
     public async Task<bool> ClosePageAsync(string sessionId, CancellationToken ct = default)
     {
-        var session = await CallStripeAsync(service => service.GetAsync(sessionId, cancellationToken: ct), ct);
+        var session = await CallStripeAsync(client => new SessionService(client).GetAsync(sessionId, cancellationToken: ct), ct);
 
         if (session.PaymentStatus == "paid")
             return false;
 
         // If the customer pays between these two calls, Stripe refuses to close the page and this throws (409).
         if (session.Status == "open")
-            await CallStripeAsync(service => service.ExpireAsync(sessionId, cancellationToken: ct), ct);
+            await CallStripeAsync(client => new SessionService(client).ExpireAsync(sessionId, cancellationToken: ct), ct);
 
         return true;
     }
@@ -109,10 +109,35 @@ public sealed class StripePaymentGateway(
             session.Currency.ToUpperInvariant());
     }
 
+    public async Task<string> RefundAsync(string paymentIntentId, decimal amount, CancellationToken ct = default)
+    {
+        var options = new RefundCreateOptions
+        {
+            PaymentIntent = paymentIntentId,
+            Amount = (long)(amount * CentsInUnit)
+        };
+
+        // Stripe remembers this key for 24 hours: a repeated request (double click, or our save failed)
+        // gets the refund that was already made instead of a new one. Our payment id is not used,
+        // because it starts again from 1 in a new database, while the Stripe account stays the same.
+        var requestOptions = new RequestOptions { IdempotencyKey = $"refund-{paymentIntentId}" };
+
+        var refund = await CallStripeAsync(client => new RefundService(client).CreateAsync(options, requestOptions, ct), ct);
+
+        // "pending" means that the bank has not finished it yet; Stripe completes it by itself.
+        if (refund.Status != "succeeded" && refund.Status != "pending")
+        {
+            logger.LogWarning("Stripe refund {RefundId} has status {Status}.", refund.Id, refund.Status);
+            throw new MarketBusinessRuleException("payment.refund.failed", "Stripe nije prihvatio povrat novca.");
+        }
+
+        return refund.Id;
+    }
+
     /// <summary>
     /// One place for the key and for errors. Details from Stripe go to the log, the customer gets a general message.
     /// </summary>
-    private async Task<Session> CallStripeAsync(Func<SessionService, Task<Session>> call, CancellationToken ct)
+    private async Task<T> CallStripeAsync<T>(Func<StripeClient, Task<T>> call, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(stripeOptions.Value.SecretKey))
             throw NotConfigured();
@@ -121,7 +146,7 @@ public sealed class StripePaymentGateway(
 
         try
         {
-            return await call(new SessionService(client));
+            return await call(client);
         }
         catch (Exception ex) when (ex is StripeException or HttpRequestException
                                    || (ex is TaskCanceledException && !ct.IsCancellationRequested)) // timeout
