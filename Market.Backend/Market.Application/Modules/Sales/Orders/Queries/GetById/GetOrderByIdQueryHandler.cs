@@ -52,7 +52,8 @@ public sealed class GetOrderByIdQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                     Status = x.Payment.Status,
                     CurrencyCode = x.Payment.Currency.Code,
                     Amount = x.Payment.Amount,
-                    ExchangeRate = x.Payment.ExchangeRate
+                    ExchangeRate = x.Payment.ExchangeRate,
+                    RefundedAtUtc = x.Payment.RefundedAtUtc
                 },
                 //"x.Items" ili "ctx.OrderItems.Where(x => x.OrderId == x.Id)"
                 Items = x.Items.Select(i => new GetByIdOrderQueryDtoItem

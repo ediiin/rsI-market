@@ -111,6 +111,43 @@ public class StripePaymentGatewayUnitTests
     }
 
     [Fact]
+    public async Task Refund_SendsTheAmountWithAKeyPerPayment()
+    {
+        // Arrange
+        _stripe.Answers.Enqueue((HttpStatusCode.OK, """{"id":"re_1","object":"refund","status":"succeeded","amount":15288,"currency":"eur"}"""));
+
+        // Act
+        var refundId = await CreateGateway().RefundAsync("pi_1", 152.88m);
+
+        // Assert
+        Assert.Equal("re_1", refundId);
+        var (url, body) = Assert.Single(_stripe.Requests);
+        Assert.Equal("POST https://api.stripe.com/v1/refunds", url);
+        Assert.Contains("payment_intent=pi_1", body);
+        Assert.Contains("amount=15288", body);
+        Assert.Equal("refund-pi_1", Assert.Single(_stripe.IdempotencyKeys));
+    }
+
+    [Theory]
+    [InlineData("pending", true)]
+    [InlineData("failed", false)]
+    [InlineData("requires_action", false)]
+    public async Task Refund_OnlySucceededOrPending_IsAccepted(string status, bool accepted)
+    {
+        // Arrange
+        _stripe.Answers.Enqueue((HttpStatusCode.OK, $$"""{"id":"re_1","object":"refund","status":"{{status}}"}"""));
+
+        // Act
+        var call = () => CreateGateway().RefundAsync("pi_1", 1m);
+
+        // Assert
+        if (accepted)
+            Assert.Equal("re_1", await call());
+        else
+            Assert.Equal("payment.refund.failed", (await Assert.ThrowsAsync<MarketBusinessRuleException>(call)).Code);
+    }
+
+    [Fact]
     public void ReadWebhook_ValidSignature_ReturnsThePayment()
     {
         // Arrange
@@ -174,11 +211,14 @@ public class StripePaymentGatewayUnitTests
     {
         public Queue<(HttpStatusCode Status, string Json)> Answers { get; } = new();
         public List<(string Url, string Body)> Requests { get; } = [];
+        public List<string> IdempotencyKeys { get; } = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = request.Content is null ? "" : WebUtility.UrlDecode(await request.Content.ReadAsStringAsync(cancellationToken));
             Requests.Add(($"{request.Method} {request.RequestUri}", body));
+            if (request.Headers.TryGetValues("Idempotency-Key", out var keys))
+                IdempotencyKeys.AddRange(keys);
             var (status, json) = Answers.Dequeue();
 
             return new HttpResponseMessage(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };

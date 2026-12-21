@@ -1,5 +1,6 @@
 using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
+using Market.Application.Modules.Sales.Orders.Commands.RefundPayment;
 using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
 using Market.Application.Modules.Sales.Orders.Commands.Update;
@@ -69,6 +70,16 @@ public class OrdersController(ISender sender) : ControllerBase
     public async Task<StartOrderPaymentCommandDto> StartPayment(int id, CancellationToken ct)
     {
         return await sender.Send(new StartOrderPaymentCommand { Id = id }, ct);
+    }
+
+    /// <summary>
+    /// The admin sends the whole card payment of a cancelled order back to the card.
+    /// </summary>
+    [HttpPost("{id:int}/payment/refund")]
+    [Authorize(Policy = PolicyNames.Admin)]
+    public async Task RefundPayment(int id, CancellationToken ct)
+    {
+        await sender.Send(new RefundOrderPaymentCommand { Id = id }, ct);
     }
 
     [HttpPut("{id:int}/change-status")]

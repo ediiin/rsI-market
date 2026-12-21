@@ -18,5 +18,10 @@ public enum PaymentStatusType
     /// <summary>
     /// The order was cancelled before it was paid.
     /// </summary>
-    Cancelled = 3
+    Cancelled = 3,
+
+    /// <summary>
+    /// The order was cancelled after it was paid, and the whole amount went back to the card.
+    /// </summary>
+    Refunded = 4
 }

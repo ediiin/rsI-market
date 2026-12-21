@@ -24,6 +24,9 @@ public sealed class PaymentConfiguration : IEntityTypeConfiguration<PaymentEntit
         builder.Property(x => x.StripePaymentIntentId)
             .HasMaxLength(PaymentEntity.Constraints.StripeIdMaxLength);
 
+        builder.Property(x => x.StripeRefundId)
+            .HasMaxLength(PaymentEntity.Constraints.StripeIdMaxLength);
+
         // The same precision as in ExchangeRates, because it is a copy of that rate.
         builder.Property(x => x.ExchangeRate)
             .HasPrecision(ExchangeRateEntity.Constraints.RatePrecision, ExchangeRateEntity.Constraints.RateScale);
