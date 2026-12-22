@@ -12,7 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Market.Tests.OrderTests.UnitTests;
 
 /// <summary>
-/// Delivery and status history: the address is copied to the order, a courier costs 10,
+/// Delivery and status history: the address is copied to the order, a courier costs 10 (from the shop settings),
 /// a courier order must be shipped before it is completed, and every status change is saved.
 /// </summary>
 public class OrderDeliveryUnitTests
@@ -187,6 +187,34 @@ public class OrderDeliveryUnitTests
         Assert.Null(pickup.DeliveryPostalCode);
         Assert.Null(pickup.DeliveryCountry);
         Assert.Equal(200m, pickup.TotalAmount);
+    }
+
+    [Fact]
+    public async Task CourierPriceChanged_DraftTakesIt_OnlyWhenCourierIsSentAgain()
+    {
+        // Arrange
+        var productId = await AddProductAsync();
+        var addressId = await AddAddressAsync(CustomerId, "Titova 1");
+        var orderId = await CreateAsync(productId, DeliveryMethodType.Courier, addressId);
+
+        // Act
+        await using (var context = NewContext())
+        {
+            (await context.ShopSettings.SingleAsync()).CourierPrice = 7.50m;
+            await context.SaveChangesAsync();
+        }
+        var untouched = await GetOrderAsync(orderId);
+        await UpdateAsync(orderId, productId, method: null);
+        var onlyItems = await GetOrderAsync(orderId);
+        await UpdateAsync(orderId, productId, DeliveryMethodType.Courier, addressId);
+        var withCourier = await GetOrderAsync(orderId);
+        var newOrder = await GetOrderAsync(await CreateAsync(productId, DeliveryMethodType.Courier, addressId));
+
+        // Assert: an update orders 2 × 100, a new order 1 × 100
+        Assert.Equal((10m, 110m), (untouched.DeliveryPrice, untouched.TotalAmount));
+        Assert.Equal((10m, 210m), (onlyItems.DeliveryPrice, onlyItems.TotalAmount));
+        Assert.Equal((7.50m, 207.50m), (withCourier.DeliveryPrice, withCourier.TotalAmount));
+        Assert.Equal((7.50m, 107.50m), (newOrder.DeliveryPrice, newOrder.TotalAmount));
     }
 
     [Fact]

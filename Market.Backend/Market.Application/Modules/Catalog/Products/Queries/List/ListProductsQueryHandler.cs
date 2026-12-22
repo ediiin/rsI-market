@@ -13,6 +13,9 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
         var isAdmin = currentUser.IsAdmin;
         var nowUtc = timeProvider.GetUtcNow().UtcDateTime;
 
+        // Set by the administrator in the shop settings.
+        var lowStockThreshold = await ctx.ShopSettings.Select(x => x.LowStockThreshold).SingleAsync(ct);
+
         // Visitors and customers see only what can be ordered: enabled products in enabled categories.
         // The administrator sees everything (the admin product list also shows disabled products).
         if (!currentUser.IsAdmin)
@@ -60,6 +63,12 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 && v.Attributes.Any(a => a.Name.ToLower() == attributeName && a.Value.ToLower() == attributeValue)));
         }
 
+        // Used products are left out: they are normally a single piece, so all of them would be here.
+        if (request.OnlyLowStock)
+        {
+            q = q.Where(x => x.Condition == ProductCondition.New && x.StockQuantity <= lowStockThreshold);
+        }
+
         // ThenBy(Id) makes the order stable (Name is not unique), so paging never skips or repeats rows.
         var projectedQuery = q.OrderBy(x => x.Name)
             .ThenBy(x => x.Id)
@@ -83,6 +92,7 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                                 && (d.CategoryId == x.CategoryId || d.CategoryId == x.Category!.ParentCategoryId))))
                     .Max(d => (int?)d.Percent) / 100m,
                 StockQuantity = x.StockQuantity,
+                IsLowStock = x.Condition == ProductCondition.New && x.StockQuantity <= lowStockThreshold,
                 CategoryName = x.Category!.Name,
                 ImageUrl = x.ImageUrl,
                 Brand = x.Brand,

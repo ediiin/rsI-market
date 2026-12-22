@@ -25,4 +25,7 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 
     /// <summary>Value of the attribute from <see cref="AttributeName"/>. (optional)</summary>
     public string? AttributeValue { get; init; }
+
+    /// <summary>Only new products that are low on stock (see the threshold in the shop settings). Default: false.</summary>
+    public bool OnlyLowStock { get; init; }
 }

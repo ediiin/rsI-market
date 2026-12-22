@@ -1,4 +1,5 @@
 ﻿using Market.Domain.Entities.Finance;
+using Market.Domain.Entities.Settings;
 
 namespace Market.Infrastructure.Database.Seeders;
 
@@ -15,6 +16,7 @@ public static class StaticDataSeeder
     public static void Seed(ModelBuilder modelBuilder)
     {
         SeedCurrencies(modelBuilder);
+        SeedShopSettings(modelBuilder);
     }
 
     /// <summary>
@@ -43,5 +45,14 @@ public static class StaticDataSeeder
                 Source = "CBBiH (fiksni kurs)",
                 CreatedAtUtc = SeedDateUtc
             });
+    }
+
+    /// <summary>
+    /// The only row of the settings. These are the starting values, later the administrator changes them.
+    /// </summary>
+    private static void SeedShopSettings(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ShopSettingsEntity>().HasData(
+            new ShopSettingsEntity { Id = 1, CourierPrice = 10m, LowStockThreshold = 10, CreatedAtUtc = SeedDateUtc });
     }
 }

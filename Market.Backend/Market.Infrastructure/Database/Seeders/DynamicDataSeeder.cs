@@ -1128,6 +1128,8 @@ public static class DynamicDataSeeder
             .Where(x => x.IsDefault)
             .ToListAsync();
 
+        var courierPrice = await context.ShopSettings.Select(x => x.CourierPrice).SingleAsync();
+
         foreach (var order in orders)
         {
             var address = addresses.FirstOrDefault(x => x.MarketUserId == order.MarketUserId);
@@ -1146,7 +1148,7 @@ public static class DynamicDataSeeder
                 order.DeliveryCity = address.City;
                 order.DeliveryPostalCode = address.PostalCode;
                 order.DeliveryCountry = address.Country;
-                order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+                order.DeliveryPrice = courierPrice;
                 order.TotalAmount += order.DeliveryPrice;
             }
 
