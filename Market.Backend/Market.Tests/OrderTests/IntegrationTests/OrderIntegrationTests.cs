@@ -406,6 +406,23 @@ public class OrderIntegrationTests
     }
 
     [Fact]
+    public async Task Post_Order_WithANullItem_ShouldReturnBadRequest()
+    {
+        // Arrange
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+
+        // Act
+        var response = await customer.PostAsJsonAsync("/Orders", new
+        {
+            DeliveryMethod = 2, PaymentMethod = 2, CurrencyCode = "BAM", Items = new object?[] { null }
+        });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Stavka ne može biti prazna.", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Put_Order_ExistingItemGetsDisabledProduct_ShouldReturnConflict()
     {
         // Arrange

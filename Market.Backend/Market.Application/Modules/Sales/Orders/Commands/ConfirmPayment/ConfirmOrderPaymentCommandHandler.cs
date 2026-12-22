@@ -24,8 +24,8 @@ public sealed class ConfirmOrderPaymentCommandHandler(IAppDbContext ctx, TimePro
             .FirstOrDefaultAsync(x => x.StripeSessionId == completed.SessionId, ct)
             ?? throw new MarketNotFoundException("Uplata za ovu Stripe stranicu nije pronađena.");
 
-        // Stripe can send the same message more than once; the second one changes nothing.
-        if (payment.Status == PaymentStatusType.Paid)
+        // Stripe can send the same message more than once, also after the money was refunded; the second one changes nothing.
+        if (payment.Status is PaymentStatusType.Paid or PaymentStatusType.Refunded)
             return Unit.Value;
 
         if (payment.Status != PaymentStatusType.Pending

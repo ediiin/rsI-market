@@ -29,7 +29,9 @@ public sealed class CreateBuybackRequestCommandValidator : AbstractValidator<Cre
                 .WithMessage($"Ocjena stanja mora biti između {BuybackRequestEntity.Constraints.ConditionGradeMin} i {BuybackRequestEntity.Constraints.ConditionGradeMax}.");
 
         RuleFor(x => x.ExpectedPrice)
-            .GreaterThanOrEqualTo(0).WithMessage("Očekivana cijena ne može biti negativna.");
+            .GreaterThanOrEqualTo(0).WithMessage("Očekivana cijena ne može biti negativna.")
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                .WithMessage("Očekivana cijena može imati najviše 2 decimale i 16 cifara prije zareza.");
 
         // Cascade Stop: only the first problem with the photos is reported.
         RuleFor(x => x.Photos)

@@ -19,6 +19,12 @@ public class OrderConfiguration : IEntityTypeConfiguration<OrderEntity>
             .Property(x => x.Status)
             .IsConcurrencyToken();
 
+        // Every saved change of the order also changes this time, so an order that was
+        // changed in the meantime cannot be confirmed with its old items (409).
+        builder
+            .Property(x => x.ModifiedAtUtc)
+            .IsConcurrencyToken();
+
         // The address is a copy of UserAddress, so the lengths are the same.
         builder
             .Property(x => x.DeliveryRecipientName)

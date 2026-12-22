@@ -14,7 +14,9 @@ public sealed class CompleteBuybackRequestCommandValidator : AbstractValidator<C
                 .WithMessage($"Stanje je obavezno i mora biti od {BuybackRequestEntity.Constraints.ConditionGradeMin} do {BuybackRequestEntity.Constraints.ConditionGradeMax}.");
 
         RuleFor(x => x.FinalPrice)
-            .GreaterThan(0).WithMessage("Konačna cijena je obavezna i mora biti veća od 0.");
+            .GreaterThan(0).WithMessage("Konačna cijena je obavezna i mora biti veća od 0.")
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                .WithMessage("Konačna cijena može imati najviše 2 decimale i 16 cifara prije zareza.");
 
         RuleFor(x => x.PayoutMethod)
             .IsInEnum().WithMessage("Način isplate je obavezan: gotovina ili račun.");
