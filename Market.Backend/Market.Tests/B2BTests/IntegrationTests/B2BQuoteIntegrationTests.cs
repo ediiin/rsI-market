@@ -86,4 +86,22 @@ public class B2BQuoteIntegrationTests
         Assert.Equal(B2BQuoteStatus.Cancelled, cancelled!.Status);
         Assert.NotNull(cancelled.StatusHistory[^1].ChangedByName); // the staff sees who changed it
     }
+
+    [Fact]
+    public async Task List_SortsByClickedColumn_AndRejectsUnknownColumn()
+    {
+        // Arrange
+        var employee = await _factory.GetAuthenticatedClientAsync(
+            CustomWebApplicationFactory<Program>.EmployeeEmail, CustomWebApplicationFactory<Program>.EmployeePassword);
+
+        // Act
+        var byAmount = await employee.GetFromJsonAsync<PageResult<ListB2BQuotesQueryDto>>(
+            "/B2BQuotes?sortBy=TotalAmount&sortDescending=false&paging.pageSize=100");
+        var unknown = await employee.GetAsync("/B2BQuotes?sortBy=99");
+
+        // Assert
+        Assert.True(byAmount!.Items.Count >= 2); // the seeder has several requests
+        Assert.Equal(byAmount.Items.OrderBy(x => x.TotalAmount).ThenBy(x => x.Id).Select(x => x.Id), byAmount.Items.Select(x => x.Id));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode); // ASP.NET does not bind a number that is not in the enum
+    }
 }

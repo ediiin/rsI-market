@@ -24,10 +24,35 @@ public sealed class ListB2BQuotesQueryHandler(IAppDbContext ctx, IAppCurrentUser
             q = q.Where(x => x.Status == request.Status);
         }
 
-        // Newest first; ThenByDescending(Id) keeps the order stable when two requests have the same time.
+        // The column the staff clicked. Id is the second key, so requests with the same value
+        // (e.g. the same amount) keep the same order on every page.
+        if (request.SortBy == B2BQuoteSortBy.TotalAmount)
+        {
+            q = request.SortDescending
+                ? q.OrderByDescending(x => x.TotalAmount).ThenByDescending(x => x.Id)
+                : q.OrderBy(x => x.TotalAmount).ThenBy(x => x.Id);
+        }
+        else if (request.SortBy == B2BQuoteSortBy.ValidUntil)
+        {
+            q = request.SortDescending
+                ? q.OrderByDescending(x => x.ValidUntilUtc).ThenByDescending(x => x.Id)
+                : q.OrderBy(x => x.ValidUntilUtc).ThenBy(x => x.Id);
+        }
+        else if (request.SortBy == B2BQuoteSortBy.CompanyName)
+        {
+            q = request.SortDescending
+                ? q.OrderByDescending(x => x.CompanyName).ThenByDescending(x => x.Id)
+                : q.OrderBy(x => x.CompanyName).ThenBy(x => x.Id);
+        }
+        else
+        {
+            // CreatedAt, also the default when nothing is clicked.
+            q = request.SortDescending
+                ? q.OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id)
+                : q.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id);
+        }
+
         var projectedQuery = q
-            .OrderByDescending(x => x.CreatedAtUtc)
-            .ThenByDescending(x => x.Id)
             .Select(x => new ListB2BQuotesQueryDto
             {
                 Id = x.Id,
