@@ -12,14 +12,17 @@ public sealed class PageRequest
     /// <summary>Upper limit for <see cref="PageSize"/> (the client may use it to load whole lists, e.g. for dropdowns).</summary>
     public const int MaxPageSize = 1000;
 
+    /// <summary>Upper limit for <see cref="Page"/>: with it <see cref="SkipCount"/> always fits in an <c>int</c>.</summary>
+    public const int MaxPage = 1_000_000;
+
     private readonly int _page = 1;
     private readonly int _pageSize = DefaultPageSize;
 
-    /// <summary>1-based page number; values below 1 become 1.</summary>
+    /// <summary>1-based page number: values below 1 become 1, larger than <see cref="MaxPage"/> are capped.</summary>
     public int Page
     {
         get => _page;
-        init => _page = Math.Max(1, value);
+        init => _page = Math.Clamp(value, 1, MaxPage);
     }
 
     /// <summary>Number of items per page: values below 1 become <see cref="DefaultPageSize"/>, larger than <see cref="MaxPageSize"/> are capped.</summary>

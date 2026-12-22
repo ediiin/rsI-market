@@ -1,4 +1,6 @@
+using Market.Application.Common;
 using Market.Application.Modules.Catalog.CatalogHome.Queries.GetCatalogHome;
+using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Shared.Dtos;
 using System.Net;
 using System.Net.Http.Json;
@@ -71,5 +73,35 @@ public class CatalogIntegrationTests
 
         // Assert
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_Products_WithAHugePageNumber_ReturnsAnEmptyPage()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+
+        // Act
+        var result = await client.GetFromJsonAsync<PageResult<ListProductsQueryDto>>($"/Products?paging.page={int.MaxValue}");
+
+        // Assert
+        Assert.Empty(result!.Items);
+        Assert.Equal(PageRequest.MaxPage, result.CurrentPage);
+        Assert.True(result.TotalItems > 0);
+    }
+
+    [Fact]
+    public async Task Get_ProductCategories_WithATooLongSearch_ShouldReturnFieldErrorOnSearch()
+    {
+        // Arrange
+        var client = _factory.CreateClient();
+
+        // Act
+        var response = await client.GetAsync($"/ProductCategories?search={new string('a', 201)}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var error = await response.Content.ReadFromJsonAsync<ErrorDto>();
+        Assert.Equal("search", Assert.Single(error!.Errors!).Field);
     }
 }

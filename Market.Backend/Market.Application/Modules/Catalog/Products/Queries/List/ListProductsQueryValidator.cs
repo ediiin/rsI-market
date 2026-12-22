@@ -4,6 +4,9 @@ public sealed class ListProductsQueryValidator : AbstractValidator<ListProductsQ
 {
     public ListProductsQueryValidator()
     {
+        RuleFor(x => x.Search)
+            .MaximumLength(ListProductsQuery.SearchMaxLength).WithMessage($"Pretraga može imati najviše {ListProductsQuery.SearchMaxLength} znakova.");
+
         // The attribute filter needs both parts: "Boja" without a value (or only "Crna") means nothing.
         RuleFor(x => x.AttributeValue)
             .NotEmpty().WithMessage("Uz naziv atributa pošaljite i vrijednost.")

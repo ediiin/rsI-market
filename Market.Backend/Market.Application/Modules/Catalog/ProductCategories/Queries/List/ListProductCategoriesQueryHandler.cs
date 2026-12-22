@@ -10,7 +10,8 @@ public sealed class ListProductCategoriesQueryHandler(IAppDbContext ctx)
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-             q = q.Where(x => x.Name.Contains(request.Search));
+            var searchTerm = request.Search.Trim().ToLower();
+            q = q.Where(x => x.Name.ToLower().Contains(searchTerm));
         }
 
         if (request.OnlyEnabled is not null)
