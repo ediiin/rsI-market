@@ -2,6 +2,7 @@
 using Market.Domain.Entities.Buyback;
 using Market.Domain.Entities.Finance;
 using Market.Domain.Entities.Sales;
+using Market.Domain.Entities.Settings;
 
 namespace Market.Application.Abstractions;
 
@@ -47,6 +48,8 @@ public interface IAppDbContext
     DbSet<B2BQuoteEntity> B2BQuotes { get; }
     DbSet<B2BQuoteItemEntity> B2BQuoteItems { get; }
     DbSet<B2BQuoteStatusHistoryEntity> B2BQuoteStatusHistories { get; }
+
+    DbSet<ShopSettingsEntity> ShopSettings { get; }
 
     Task<int> SaveChangesAsync(CancellationToken ct);
 }

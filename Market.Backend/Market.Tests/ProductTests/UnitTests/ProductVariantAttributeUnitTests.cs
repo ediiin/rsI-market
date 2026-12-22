@@ -24,7 +24,10 @@ public class ProductVariantAttributeUnitTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString()) // Each test gets a new database
             .Options;
 
-        return new DatabaseContext(options, new FakeTimeProvider());
+        var context = new DatabaseContext(options, new FakeTimeProvider());
+        context.Database.EnsureCreated(); // shop settings from StaticDataSeeder, the product list needs them
+
+        return context;
     }
 
     /// <summary>Adds a product (in its own category) with one option.</summary>

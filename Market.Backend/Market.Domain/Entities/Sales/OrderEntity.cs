@@ -100,11 +100,6 @@ public class OrderEntity : BaseEntity
     public static class Constraints
     {
         public const int ReferenceMaxLength = 30;
-
-        /// <summary>
-        /// Price of courier delivery in the default currency.
-        /// </summary>
-        public const decimal CourierPrice = 10m;
     }
 }
 

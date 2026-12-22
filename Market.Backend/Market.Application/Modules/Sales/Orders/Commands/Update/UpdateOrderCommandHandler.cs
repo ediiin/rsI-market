@@ -57,7 +57,9 @@ public class UpdateOrderCommandHandler(
             order.DeliveryCity = address.City;
             order.DeliveryPostalCode = address.PostalCode;
             order.DeliveryCountry = address.Country;
-            order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+
+            // The price valid now is copied too: a later change in the settings does not change this order.
+            order.DeliveryPrice = await ctx.ShopSettings.Select(x => x.CourierPrice).SingleAsync(ct);
         }
         else if (request.DeliveryMethod == DeliveryMethodType.StorePickup)
         {

@@ -16,6 +16,12 @@ public sealed class ListProductsQueryDto
     public decimal FinalPrice => Price - Math.Round(Price * (DiscountPercent ?? 0m), 2, MidpointRounding.AwayFromZero);
 
     public required int StockQuantity { get; set; }
+
+    /// <summary>
+    /// True for a new product with as many pieces as the threshold in the shop settings, or fewer.
+    /// Always false for a used product, because it is normally a single piece.
+    /// </summary>
+    public required bool IsLowStock { get; init; }
     public required string CategoryName { get; set; } //<-- treba poboljsati
     public required bool IsEnabled { get; init; }
 

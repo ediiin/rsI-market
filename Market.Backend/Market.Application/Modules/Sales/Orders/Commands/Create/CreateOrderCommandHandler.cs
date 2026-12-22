@@ -53,7 +53,9 @@ public class CreateOrderCommandHandler(
             order.DeliveryCity = address.City;
             order.DeliveryPostalCode = address.PostalCode;
             order.DeliveryCountry = address.Country;
-            order.DeliveryPrice = OrderEntity.Constraints.CourierPrice;
+
+            // The price valid now is copied too: a later change in the settings does not change this order.
+            order.DeliveryPrice = await ctx.ShopSettings.Select(x => x.CourierPrice).SingleAsync(ct);
         }
 
         // The total starts with the delivery price, the items are added below.
