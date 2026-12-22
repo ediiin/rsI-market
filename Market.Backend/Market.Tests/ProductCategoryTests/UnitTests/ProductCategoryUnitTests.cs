@@ -1,4 +1,5 @@
 using Market.Application.Modules.Catalog.ProductCategories.Commands.Create;
+using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 
 namespace Market.Tests.ProductCategoryTests.UnitTests;
 
@@ -32,5 +33,24 @@ public class ProductCategoryUnitTests
         Assert.Equal("Test Category", category!.Name);
         // (Optional) if using UTC:
         // Assert.True(category.CreatedAt > DateTime.MinValue);
+    }
+
+    [Theory]
+    [InlineData("  miš ")]
+    [InlineData("MIŠ")]
+    public async Task List_SearchIgnoresSpacesAroundTheTextAndLetterCase(string search)
+    {
+        // Arrange
+        using var context = GetInMemoryDbContext();
+        var create = new CreateProductCategoryCommandHandler(context);
+        await create.Handle(new CreateProductCategoryCommand { Name = "Gaming miševi" }, CancellationToken.None);
+        await create.Handle(new CreateProductCategoryCommand { Name = "Tastature" }, CancellationToken.None);
+
+        // Act
+        var result = await new ListProductCategoriesQueryHandler(context)
+            .Handle(new ListProductCategoriesQuery { Search = search }, CancellationToken.None);
+
+        // Assert
+        Assert.Equal("Gaming miševi", Assert.Single(result.Items).Name);
     }
 }
