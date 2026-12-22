@@ -298,6 +298,7 @@ public class B2BQuoteReviewUnitTests
     [InlineData(31, 0.05, 5, false)]
     [InlineData(30, 0.30, 5, true)]
     [InlineData(14, 0.31, 5, false)]
+    [InlineData(14, 0.125, 5, false)]   // 12.5 % cannot be saved, the column has 2 decimals
     [InlineData(14, -0.01, 5, false)]
     [InlineData(14, 0.05, 0, false)]    // nothing is offered
     [InlineData(14, 0.05, 1001, false)]

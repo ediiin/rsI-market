@@ -16,7 +16,9 @@ public sealed class UpdateProductCommandValidator : AbstractValidator<UpdateProd
             .MaximumLength(ProductEntity.Constraints.DescriptionMaxLength).WithMessage($"Opis može imati najviše {ProductEntity.Constraints.DescriptionMaxLength} znakova.");
 
         RuleFor(x => x.Price)
-            .GreaterThanOrEqualTo(0).WithMessage("Cijena ne može biti negativna.");
+            .GreaterThanOrEqualTo(0).WithMessage("Cijena ne može biti negativna.")
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                .WithMessage("Cijena može imati najviše 2 decimale i 16 cifara prije zareza.");
 
         RuleFor(x => x.CategoryId)
             .GreaterThan(0).WithMessage("Kategorija je obavezna.");

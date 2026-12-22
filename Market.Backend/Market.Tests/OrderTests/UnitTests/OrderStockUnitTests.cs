@@ -1,8 +1,10 @@
 ﻿using Market.Application.Abstractions;
 using Market.Application.Common.Exceptions;
 using Market.Application.Modules.Sales.Orders.Commands.Status;
+using Market.Application.Modules.Sales.Orders.Commands.Update;
 using Market.Domain.Entities.Catalog;
 using Market.Domain.Entities.Sales;
+using Market.Infrastructure.Common;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Market.Tests.OrderTests.UnitTests;
@@ -55,9 +57,9 @@ public class OrderStockUnitTests
         await using var context = NewContext();
         var order = new OrderEntity
         {
-            ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 0m,
+            ReferenceNumber = "ORD-TEST", MarketUserId = 1, OrderedAtUtc = DateTime.UtcNow, Status = status, TotalAmount = 10m * items.Length,
             DeliveryMethod = DeliveryMethodType.StorePickup,
-            Payment = new PaymentEntity { Method = PaymentMethodType.CashOnDelivery, Status = PaymentStatusType.Pending, CurrencyId = 1, ExchangeRate = 1m }
+            Payment = new PaymentEntity { Method = PaymentMethodType.CashOnDelivery, Status = PaymentStatusType.Pending, CurrencyId = 1, Amount = 10m * items.Length, ExchangeRate = 1m }
         };
         context.Orders.Add(order);
 
@@ -84,6 +86,13 @@ public class OrderStockUnitTests
     {
         await using var context = NewContext();
         await ChangeStatusAsync(context, orderId, status);
+    }
+
+    /// <summary>Replaces the item of the order with one piece of the given product.</summary>
+    private static Task ReplaceItemAsync(DatabaseContext context, int orderId, int productId)
+    {
+        return new UpdateOrderCommandHandler(context, new FakeAdmin(), new FakeTimeProvider(), new CurrencyConverter(context, new FakeTimeProvider()))
+            .Handle(new UpdateOrderCommand { Id = orderId, Items = [new UpdateOrderCommandItem { ProductId = productId, Quantity = 1m }] }, CancellationToken.None);
     }
 
     private async Task<int> GetStockAsync(int productId)
@@ -267,6 +276,36 @@ public class OrderStockUnitTests
 
         // Assert
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangeStatusAsync(second, orderId, OrderStatusType.Completed));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OneDraft_ChangedAndConfirmed_AtTheSameTime_OnlyTheFirstSucceeds(bool isChangedFirst)
+    {
+        // Arrange: both products cost the same, so the total of the order and the payment do not change
+        await using var second = NewContext();
+        await second.Database.EnsureCreatedAsync(); // currencies from StaticDataSeeder
+        var oldProduct = await AddProductAsync(stock: 5);
+        var newProduct = await AddProductAsync(stock: 5);
+        var orderId = await AddOrderAsync(OrderStatusType.Draft, (oldProduct.Id, null, 1m));
+
+        // The second user has already read the order and its items.
+        await second.Orders.Include(x => x.Payment).LoadAsync();
+        await second.OrderItems.LoadAsync();
+
+        // Act & Assert: the later save fails, so the stock cannot be taken from a product that is not in the order any more
+        await using var first = NewContext();
+        if (isChangedFirst)
+        {
+            await ReplaceItemAsync(first, orderId, newProduct.Id);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ChangeStatusAsync(second, orderId, OrderStatusType.Confirmed));
+        }
+        else
+        {
+            await ChangeStatusAsync(first, orderId, OrderStatusType.Confirmed);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => ReplaceItemAsync(second, orderId, newProduct.Id));
+        }
     }
 
     private sealed class FakeAdmin : IAppCurrentUser

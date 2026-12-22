@@ -267,6 +267,10 @@ public class UpdateOrderCommandHandler(
         }
         #endregion
 
+        // When only the items change and the total stays the same, EF would not save the order itself.
+        // Setting the time saves it every time: if an employee confirms the order at the same moment, the later save fails (409).
+        order.ModifiedAtUtc = nowUtc;
+
         await ctx.SaveChangesAsync(ct);
 
         return order.Id;

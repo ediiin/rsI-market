@@ -15,7 +15,9 @@ public sealed class CreateBuybackProductCommandValidator : AbstractValidator<Cre
 
         // A missing price arrives as 0, so this rule also makes the price required.
         RuleFor(x => x.Price)
-            .GreaterThan(0).WithMessage("Prodajna cijena je obavezna i mora biti veća od 0.");
+            .GreaterThan(0).WithMessage("Prodajna cijena je obavezna i mora biti veća od 0.")
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                .WithMessage("Prodajna cijena može imati najviše 2 decimale i 16 cifara prije zareza.");
 
         RuleFor(x => x.Description)
             .MaximumLength(ProductEntity.Constraints.DescriptionMaxLength)

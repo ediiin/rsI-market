@@ -108,7 +108,7 @@ public class ProductIntegrationTests
 
         // Assert
         Assert.Equal([$"{word} Pro", $"Monitor {word}"], suggestions!.Select(x => x.Name));
-        Assert.Equal(suggestions.Select(x => x.Id), forAdmin!.Select(x => x.Id));
+        Assert.Equal(suggestions!.Select(x => x.Id), forAdmin!.Select(x => x.Id));
         Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
     }
 

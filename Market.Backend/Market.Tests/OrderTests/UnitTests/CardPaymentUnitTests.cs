@@ -346,6 +346,28 @@ public class CardPaymentUnitTests
     }
 
     [Fact]
+    public async Task Refund_ThenTheWebhookComesAgain_ChangesNothing()
+    {
+        // Arrange
+        var orderId = await AddOrderAsync();
+        await StartAsync(orderId);
+        var sessionId = (await GetOrderAsync(orderId)).Payment!.StripeSessionId!;
+        _gateway.Pay(sessionId);
+        await SendWebhookAsync(sessionId);
+        await CancelAsync(orderId);
+        await RefundAsync(orderId);
+
+        // Act: no exception, so Stripe gets 200 and stops sending the message
+        await SendWebhookAsync(sessionId);
+
+        // Assert
+        var order = await GetOrderAsync(orderId);
+        Assert.Equal(OrderStatusType.Cancelled, order.Status);
+        Assert.Equal(PaymentStatusType.Refunded, order.Payment!.Status);
+        Assert.Equal([OrderStatusType.Paid, OrderStatusType.Cancelled], order.StatusHistory.OrderBy(x => x.Id).Select(x => x.Status));
+    }
+
+    [Fact]
     public async Task Refund_TwoClicksAtTheSameTime_SecondIsNotSaved_AndStripeRefundsOnce()
     {
         // Arrange: both requests have read the payment as Paid

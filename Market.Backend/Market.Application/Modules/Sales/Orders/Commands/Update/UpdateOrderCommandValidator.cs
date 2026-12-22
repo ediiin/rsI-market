@@ -22,20 +22,17 @@ public sealed class UpdateOrderCommandValidator : AbstractValidator<UpdateOrderC
             .Null().WithMessage("Adresa se bira samo za kurirsku dostavu.")
             .When(x => x.DeliveryMethod != DeliveryMethodType.Courier);
 
+        // Cascade Stop: only the first problem is reported, so the rules below never get a null item.
         RuleFor(x => x.Items)
-            .NotEmpty().WithMessage("Narudžba mora imati bar jednu stavku.");
-
-        RuleFor(x => x.Items)
+            .Cascade(CascadeMode.Stop)
+            .NotEmpty().WithMessage("Narudžba mora imati bar jednu stavku.")
+            .Must(items => items.All(i => i is not null)).WithMessage("Stavka ne može biti prazna.")
             .Must(items => items.Select(i => new { i.ProductId, i.VariantId }).Distinct().Count() == items.Count)
-            .WithMessage("Isti proizvod s istom opcijom se ne može pojaviti više puta u narudžbi.")
-            .When(x => x.Items is not null);
-
-        // The same existing item twice would be saved once but added to the total twice.
-        // New items all have Id = 0, so they are skipped.
-        RuleFor(x => x.Items)
+                .WithMessage("Isti proizvod s istom opcijom se ne može pojaviti više puta u narudžbi.")
+            // The same existing item twice would be saved once but added to the total twice.
+            // New items all have Id = 0, so they are skipped.
             .Must(items => items.Where(i => i.Id > 0).Select(i => i.Id).Distinct().Count() == items.Count(i => i.Id > 0))
-            .WithMessage("Ista stavka se ne može pojaviti više puta u narudžbi.")
-            .When(x => x.Items is not null);
+                .WithMessage("Ista stavka se ne može pojaviti više puta u narudžbi.");
 
         RuleForEach(x => x.Items).ChildRules(item =>
         {

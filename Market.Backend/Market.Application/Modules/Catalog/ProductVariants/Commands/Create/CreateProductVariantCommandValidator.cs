@@ -17,6 +17,8 @@ public sealed class CreateProductVariantCommandValidator : AbstractValidator<Cre
                 .WithMessage($"Šifra (SKU) može imati najviše {ProductVariantEntity.Constraints.SkuMaxLength} znakova.");
 
         RuleFor(x => x.Price)
-            .GreaterThanOrEqualTo(0).WithMessage("Cijena ne može biti negativna.");
+            .GreaterThanOrEqualTo(0).WithMessage("Cijena ne može biti negativna.")
+            .PrecisionScale(18, 2, ignoreTrailingZeros: true)
+                .WithMessage("Cijena može imati najviše 2 decimale i 16 cifara prije zareza.");
     }
 }
