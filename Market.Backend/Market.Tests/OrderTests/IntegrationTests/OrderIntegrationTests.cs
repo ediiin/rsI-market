@@ -194,6 +194,37 @@ public class OrderIntegrationTests
     }
 
     [Fact]
+    public async Task Put_Cancel_OnlyByTheCustomerOfTheOrder_AndOnlyOnce()
+    {
+        // Arrange: the product has 10 pieces, the confirmed order takes 2
+        var admin = await _factory.GetAuthenticatedClientAsync();
+        var customer = await _factory.GetAuthenticatedClientAsync("edin@market.local", "Edin123!");
+        var productId = await CreateProductAsync(admin, price: 10m);
+        var (orderId, _) = await CreateOrderAsync(customer, productId);
+        await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Confirmed });
+
+        // Act
+        var anonymous = await _factory.CreateClient().PutAsJsonAsync($"/Orders/{orderId}/cancel", new { });
+        var byAdmin = await admin.PutAsJsonAsync($"/Orders/{orderId}/cancel", new { });
+        var longNote = await customer.PutAsJsonAsync($"/Orders/{orderId}/cancel", new { Note = new string('a', 501) });
+        var cancel = await customer.PutAsJsonAsync($"/Orders/{orderId}/cancel", new { Note = "Predomislio sam se" });
+        var cancelAgain = await customer.PutAsJsonAsync($"/Orders/{orderId}/cancel", new { });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, byAdmin.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, longNote.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, cancel.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, cancelAgain.StatusCode);
+
+        var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
+        Assert.Equal(OrderStatusType.Cancelled, order!.Status);
+        Assert.Equal("Predomislio sam se", order.StatusHistory[^1].Note);
+        var history = await admin.GetFromJsonAsync<PageResult<ListStockMovementsQueryDto>>($"/Products/{productId}/stock-movements");
+        Assert.Equal([10, 8, 10], history!.Items.Select(x => x.StockAfter));
+    }
+
+    [Fact]
     public async Task CourierOrder_FromCreateToCompleted_KeepsTheAddressAndTheWholeHistory()
     {
         // Arrange: a customer with an address

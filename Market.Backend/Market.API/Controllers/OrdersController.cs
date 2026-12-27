@@ -1,3 +1,4 @@
+using Market.Application.Modules.Sales.Orders.Commands.Cancel;
 using Market.Application.Modules.Sales.Orders.Commands.ChangePayment;
 using Market.Application.Modules.Sales.Orders.Commands.Create;
 using Market.Application.Modules.Sales.Orders.Commands.RefundPayment;
@@ -80,6 +81,17 @@ public class OrdersController(ISender sender) : ControllerBase
     public async Task RefundPayment(int id, CancellationToken ct)
     {
         await sender.Send(new RefundOrderPaymentCommand { Id = id }, ct);
+    }
+
+    /// <summary>
+    /// The customer cancels their own order, before it is paid or shipped.
+    /// </summary>
+    [HttpPut("{id:int}/cancel")]
+    public async Task Cancel(int id, CancelOrderCommand command, CancellationToken ct)
+    {
+        command.Id = id;
+        await sender.Send(command, ct);
+        // no return -> 204 No Content
     }
 
     [HttpPut("{id:int}/change-status")]
