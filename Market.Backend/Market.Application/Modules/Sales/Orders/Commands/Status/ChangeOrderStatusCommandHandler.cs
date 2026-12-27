@@ -81,7 +81,7 @@ public class ChangeOrderStatusCommandHandler(
         if (request.NewStatus == OrderStatusType.Confirmed)
         {
             var items = await db.OrderItems
-                .Include(x => x.Product)
+                .Include(x => x.Product).ThenInclude(x => x!.Category)
                 .Include(x => x.ProductVariant)
                 .Where(x => x.OrderId == order.Id)
                 .ToListAsync(ct);
@@ -107,12 +107,32 @@ public class ChangeOrderStatusCommandHandler(
                         $"Proizvod {product.Name} ima opcije, pa prvo u narudžbi izaberite jednu.");
                 }
 
+                // The same rules as for a new order: the shop could have disabled the product after it was ordered.
+                if (!product.IsEnabled)
+                {
+                    throw new MarketBusinessRuleException("order.product.disabled",
+                        $"Proizvod {product.Name} je onemogućen, pa se narudžba ne može potvrditi.");
+                }
+
+                if (!product.Category!.IsEnabled)
+                {
+                    throw new MarketBusinessRuleException("order.product.categoryDisabled",
+                        $"Kategorija proizvoda {product.Name} je onemogućena, pa se narudžba ne može potvrditi.");
+                }
+
+                if (variant is not null && !variant.IsEnabled)
+                {
+                    throw new MarketBusinessRuleException("order.variant.disabled",
+                        $"Opcija \"{variant.Name}\" proizvoda {product.Name} je onemogućena, pa se narudžba ne može potvrditi.");
+                }
+
                 // Checked again, because the stock could have changed since the order was created.
                 var availableStock = variant is null ? product.StockQuantity : variant.StockQuantity;
                 if (quantity > availableStock)
                 {
+                    var productName = variant is null ? product.Name : $"{product.Name} ({variant.Name})";
                     throw new MarketBusinessRuleException("order.product.insufficientStock",
-                        $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {availableStock}, traženo: {quantity}).");
+                        $"Nema dovoljno zaliha za proizvod {productName} (dostupno: {availableStock}, traženo: {quantity}).");
                 }
 
                 // The stock of the option is a part of the product total, so both go down.

@@ -40,9 +40,10 @@ public sealed class OfferB2BQuoteCommandHandler(IAppDbContext ctx, IAppCurrentUs
             .Select(p => new { p.Id, p.Name, p.StockQuantity })
             .ToDictionaryAsync(p => p.Id, ct);
 
-        var variantStock = await ctx.ProductVariants
+        var variants = await ctx.ProductVariants
             .Where(v => productIds.Contains(v.ProductId))
-            .ToDictionaryAsync(v => v.Id, v => v.StockQuantity, ct);
+            .Select(v => new { v.Id, v.Name, v.StockQuantity })
+            .ToDictionaryAsync(v => v.Id, ct);
 
         decimal totalAmount = 0m;
 
@@ -56,10 +57,14 @@ public sealed class OfferB2BQuoteCommandHandler(IAppDbContext ctx, IAppCurrentUs
                     $"Za proizvod {product.Name} je traženo {item.RequestedQuantity} komada, ne možete ponuditi više.");
 
             // Rule: we offer only what we have; the stock is taken later, when the order is confirmed.
-            int stock = item.ProductVariantId is null ? product.StockQuantity : variantStock[item.ProductVariantId.Value];
+            var variant = item.ProductVariantId is null ? null : variants[item.ProductVariantId.Value];
+            int stock = variant is null ? product.StockQuantity : variant.StockQuantity;
             if (offered.OfferedQuantity > stock)
+            {
+                string productName = variant is null ? product.Name : $"{product.Name} ({variant.Name})";
                 throw new MarketBusinessRuleException("b2b.offer.notEnoughStock",
-                    $"Za proizvod {product.Name} možete ponuditi najviše {stock} komada (stanje na zalihi).");
+                    $"Za proizvod {productName} možete ponuditi najviše {stock} komada (stanje na zalihi).");
+            }
 
             // Rule: the company already saw this discount when it sent the request, so it can only go up.
             decimal currentPercent = item.DiscountPercent ?? 0m;

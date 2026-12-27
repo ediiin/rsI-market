@@ -24,8 +24,11 @@ public sealed class UpdateCartItemCommandHandler(IAppDbContext ctx, IAppCurrentU
 
             int availableStock = item.ProductVariant is null ? item.Product.StockQuantity : item.ProductVariant.StockQuantity;
             if (request.Quantity > availableStock)
+            {
+                string productName = item.ProductVariant is null ? item.Product.Name : $"{item.Product.Name} ({item.ProductVariant.Name})";
                 throw new MarketBusinessRuleException("cart.product.insufficientStock",
-                    $"Nema dovoljno zaliha za proizvod {item.Product.Name} (dostupno: {availableStock}, traženo: {request.Quantity}).");
+                    $"Nema dovoljno zaliha za proizvod {productName} (dostupno: {availableStock}, traženo: {request.Quantity}).");
+            }
         }
 
         item.Quantity = request.Quantity;

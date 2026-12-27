@@ -144,8 +144,9 @@ public class CreateOrderCommandHandler(
             // Stock is only checked here. It is decreased when the order is confirmed (ChangeOrderStatusCommandHandler).
             if (item.Quantity > availableStock)
             {
+                string productName = variant is null ? product.Name : $"{product.Name} ({variant.Name})";
                 throw new MarketBusinessRuleException("order.product.insufficientStock",
-                    $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {availableStock}, traženo: {item.Quantity}).");
+                    $"Nema dovoljno zaliha za proizvod {productName} (dostupno: {availableStock}, traženo: {item.Quantity}).");
             }
 
             // The biggest discount wins (same rule as in the product list); null when no discount applies.

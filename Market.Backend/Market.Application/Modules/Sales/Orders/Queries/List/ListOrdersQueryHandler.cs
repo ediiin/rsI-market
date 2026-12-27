@@ -1,4 +1,6 @@
-﻿namespace Market.Application.Modules.Sales.Orders.Queries.List;
+﻿using Market.Domain.Entities.Sales;
+
+namespace Market.Application.Modules.Sales.Orders.Queries.List;
 
 public sealed class ListOrdersQueryHandler(IAppDbContext ctx, IAppCurrentUser currentUser)
         : IRequestHandler<ListOrdersQuery, PageResult<ListOrdersQueryDto>>
@@ -23,6 +25,16 @@ public sealed class ListOrdersQueryHandler(IAppDbContext ctx, IAppCurrentUser cu
         if (request.Status is not null)
         {
             q = q.Where(x => x.Status == request.Status);
+        }
+
+        // The same rule as RefundsToMake in GetWaitingDashboardQueryHandler, so the number there matches this list.
+        if (request.OnlyWaitingForRefund)
+        {
+            q = q.Where(x => x.Status == OrderStatusType.Cancelled
+                && x.Payment != null // an old order can be without a payment
+                && x.Payment.Method == PaymentMethodType.Card
+                && x.Payment.Status == PaymentStatusType.Paid
+                && x.Payment.StripePaymentIntentId != null);
         }
 
         // Newest orders first; ThenByDescending(Id) makes the order stable (OrderedAtUtc is not unique),

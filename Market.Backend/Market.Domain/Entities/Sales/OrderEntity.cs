@@ -100,6 +100,7 @@ public class OrderEntity : BaseEntity
     public static class Constraints
     {
         public const int ReferenceMaxLength = 30;
+        public const int NoteMaxLength = 500;
     }
 }
 

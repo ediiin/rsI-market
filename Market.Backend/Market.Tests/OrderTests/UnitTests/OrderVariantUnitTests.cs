@@ -190,6 +190,8 @@ public class OrderVariantUnitTests
         // Assert
         Assert.Equal("order.product.insufficientStock", create.Code);
         Assert.Equal("order.product.insufficientStock", update.Code);
+        Assert.Equal("Nema dovoljno zaliha za proizvod Proizvod SKU-1 (256 GB) (dostupno: 3, traženo: 4).", create.Message);
+        Assert.Equal(create.Message, update.Message);
     }
 
     [Fact]

@@ -206,6 +206,7 @@ public class B2BQuoteReviewUnitTests
 
         // Assert
         Assert.Equal("b2b.offer.notEnoughStock", ex.Code);
+        Assert.Contains("(Crna) možete ponuditi najviše 3 komada", ex.Message);
         Assert.Equal(3, (await GetAsync(quoteId)).Items[0].OfferedQuantity);
     }
 

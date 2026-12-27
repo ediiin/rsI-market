@@ -22,6 +22,10 @@ public sealed class UpdateOrderCommandValidator : AbstractValidator<UpdateOrderC
             .Null().WithMessage("Adresa se bira samo za kurirsku dostavu.")
             .When(x => x.DeliveryMethod != DeliveryMethodType.Courier);
 
+        RuleFor(x => x.Note)
+            .MaximumLength(OrderEntity.Constraints.NoteMaxLength)
+                .WithMessage($"Napomena može imati najviše {OrderEntity.Constraints.NoteMaxLength} znakova.");
+
         // Cascade Stop: only the first problem is reported, so the rules below never get a null item.
         RuleFor(x => x.Items)
             .Cascade(CascadeMode.Stop)

@@ -8,6 +8,10 @@ public sealed class AcceptB2BQuoteCommandValidator : AbstractValidator<AcceptB2B
     {
         RuleFor(x => x.Id).GreaterThan(0);
 
+        RuleFor(x => x.Note)
+            .MaximumLength(OrderEntity.Constraints.NoteMaxLength)
+                .WithMessage($"Napomena može imati najviše {OrderEntity.Constraints.NoteMaxLength} znakova.");
+
         // The same delivery rules as for a normal order.
         RuleFor(x => x.DeliveryMethod)
             .NotNull().WithMessage("Način dostave je obavezan.")
