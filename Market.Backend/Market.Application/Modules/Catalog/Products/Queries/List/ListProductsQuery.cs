@@ -2,6 +2,9 @@
 
 public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 {
+    /// <summary>The biggest price the filter accepts. No product in the shop is close to it.</summary>
+    public const decimal PriceLimit = 1_000_000m;
+
     /// <summary>Search by product name (contains, case-insensitive). (optional)</summary>
     public string? Search { get; init; }
 
@@ -13,6 +16,12 @@ public sealed class ListProductsQuery : BasePagedQuery<ListProductsQueryDto>
 
     /// <summary>Only products for this platform. (optional)</summary>
     public ProductPlatform? Platform { get; init; }
+
+    /// <summary>Only products that cost this much or more, with the discount included. (optional)</summary>
+    public decimal? MinPrice { get; init; }
+
+    /// <summary>Only products that cost this much or less, with the discount included. (optional)</summary>
+    public decimal? MaxPrice { get; init; }
 
     /// <summary>Only products that have all of these tags: <c>?tagIds=1&amp;tagIds=2</c>. (optional)</summary>
     public List<int> TagIds { get; init; } = [];
