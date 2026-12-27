@@ -54,6 +54,7 @@ public static class DynamicDataSeeder
         await SeedB2BQuotesAsync(context);
         await SeedPromotionsAsync(context);
         await SeedExchangeRatesAsync(context);
+        await SeedDemoSalesAsync(context);
     }
 
     private static async Task SeedProductCategoriesAsync(DatabaseContext context)
@@ -1653,6 +1654,215 @@ public static class DynamicDataSeeder
         await context.SaveChangesAsync();
 
         Console.WriteLine($"✅ Dynamic seed: {rates.Count} approximate exchange rates added.");
+    }
+
+    /// <summary>
+    /// About 120 finished orders from the last 18 months, so the dashboard has something to show.
+    /// Checked by reference number (not "are there any orders"), so an existing database gets them too, but only once.
+    /// </summary>
+    private static async Task SeedDemoSalesAsync(DatabaseContext context)
+    {
+        if (await context.Orders.AnyAsync(x => x.ReferenceNumber.StartsWith("DEMO-")))
+            return;
+
+        // Products with options are left out, because an order item would need the chosen option.
+        var products = await context.Products
+            .Where(x => x.IsEnabled && x.Condition == ProductCondition.New && !x.Variants.Any())
+            .OrderBy(x => x.Id)
+            .ToListAsync();
+
+        var cheapProducts = products.Where(x => x.Price < 500m).ToList();
+        var expensiveProducts = products.Where(x => x.Price >= 500m).ToList();
+
+        // The demo products could have been changed or deleted in an existing database.
+        if (cheapProducts.Count == 0 || expensiveProducts.Count == 0)
+        {
+            Console.WriteLine("⚠️  Products for the demo sales not found. Skipping demo sales seed.");
+            return;
+        }
+
+        #region Customers
+
+        // New accounts, so the orders of the other demo customers stay as they are.
+        var hasher = new PasswordHasher<MarketUserEntity>();
+
+        List<MarketUserEntity> customers =
+        [
+            new() { Firstname = "Haris", Lastname = "Kovačević", Email = "haris@market.local", PasswordHash = "", Address = "Ferhadija 12" },
+            new() { Firstname = "Lejla", Lastname = "Hadžić", Email = "lejla@market.local", PasswordHash = "", Address = "Zmaja od Bosne 8" },
+            new() { Firstname = "Tarik", Lastname = "Begić", Email = "tarik@market.local", PasswordHash = "", Address = "Grbavička 45" },
+            new() { Firstname = "Amina", Lastname = "Delić", Email = "amina@market.local", PasswordHash = "", Address = "Alipašina 30" },
+            new() { Firstname = "Marko", Lastname = "Jurić", Email = "marko@market.local", PasswordHash = "", Address = "Kolodvorska 5" }
+        ];
+
+        foreach (var customer in customers)
+        {
+            customer.PasswordHash = hasher.HashPassword(null!, "Customer123!");
+            customer.City = "Sarajevo";
+            customer.IsEnabled = true;
+        }
+
+        context.Users.AddRange(customers);
+
+        #endregion
+
+        #region Days
+
+        // One order a day in the last 60 days, and before that one every 8 days.
+        var daysAgo = new List<int>();
+
+        for (int day = 1; day <= 60; day++)
+            daysAgo.Add(day);
+
+        for (int day = 68; day <= 540; day += 8)
+            daysAgo.Add(day);
+
+        #endregion
+
+        var courierPrice = await context.ShopSettings.Select(x => x.CourierPrice).SingleAsync();
+        var currencyIds = await context.Currencies.ToDictionaryAsync(x => x.Code, x => x.Id);
+
+        // The same starting number gives the same "random" orders every time.
+        var random = new Random(98);
+
+        for (int i = 0; i < daysAgo.Count; i++)
+        {
+            #region Items
+
+            var items = new List<OrderItemEntity>();
+            int itemCount = random.Next(1, 4); // 1 to 3
+
+            for (int j = 0; j < itemCount; j++)
+            {
+                // Cheap products are sold more often and in bigger quantities.
+                bool isCheap = random.Next(10) < 7;
+                var product = isCheap
+                    ? cheapProducts[random.Next(cheapProducts.Count)]
+                    : expensiveProducts[random.Next(expensiveProducts.Count)];
+                int quantity = isCheap ? random.Next(1, 4) : 1;
+
+                // The same product cannot be in the order twice.
+                if (items.All(x => x.ProductId != product.Id))
+                    items.Add(CreateOrderItem(product, quantity, 0m));
+            }
+
+            #endregion
+
+            #region Order
+
+            // Every 12th order is cancelled before the payment.
+            bool isCancelled = i % 12 == 5;
+
+            // The newest orders are picked up in the store, because a courier needs up to 3 days.
+            bool isPickup = daysAgo[i] <= 4 || random.Next(3) == 0;
+
+            int paymentKind = random.Next(10);
+            bool isCash = paymentKind < 3;
+            bool isEur = paymentKind is 3 or 4;
+
+            var customer = customers[random.Next(customers.Count)];
+            var orderedAt = DateTime.UtcNow.Date.AddDays(-daysAgo[i]).AddHours(random.Next(7, 19)).AddMinutes(random.Next(60));
+            var confirmedAt = orderedAt.AddMinutes(random.Next(5, 60));
+            var completedAt = isPickup ? orderedAt.AddHours(random.Next(2, 5)) : orderedAt.AddHours(random.Next(48, 73));
+
+            // A card is paid right after the order is confirmed, cash when the customer gets the products.
+            var paidAt = isCash ? completedAt : confirmedAt.AddMinutes(random.Next(5, 60));
+
+            var deliveryPrice = isPickup ? 0m : courierPrice;
+
+            var order = new OrderEntity
+            {
+                ReferenceNumber = $"DEMO-{i + 1:D4}",
+                MarketUserId = 0, // EF sets the id from MarketUser when the new user is saved
+                MarketUser = customer,
+                OrderedAtUtc = orderedAt,
+                PaidAtUtc = isCancelled ? null : paidAt,
+                Status = isCancelled ? OrderStatusType.Cancelled : OrderStatusType.Completed,
+                DeliveryMethod = isPickup ? DeliveryMethodType.StorePickup : DeliveryMethodType.Courier,
+                DeliveryPrice = deliveryPrice,
+                TotalAmount = items.Sum(x => x.Total) + deliveryPrice,
+                Items = items
+            };
+
+            if (!isPickup)
+            {
+                order.DeliveryRecipientName = $"{customer.Firstname} {customer.Lastname}";
+                order.DeliveryPhone = "061 000 000";
+                order.DeliveryStreet = customer.Address;
+                order.DeliveryCity = customer.City;
+                order.DeliveryPostalCode = "71000";
+                order.DeliveryCountry = "Bosna i Hercegovina";
+            }
+
+            context.Orders.Add(order);
+
+            #endregion
+
+            #region Payment
+
+            // Without Stripe ids: the money was never at Stripe, so these orders cannot be refunded.
+            decimal rate = isEur ? ExchangeRateEntity.EurRateToBam : 1m;
+
+            context.Payments.Add(new PaymentEntity
+            {
+                Order = order,
+                Method = isCash ? PaymentMethodType.CashOnDelivery : PaymentMethodType.Card,
+                Status = isCancelled ? PaymentStatusType.Cancelled : PaymentStatusType.Paid,
+                CurrencyId = currencyIds[isEur ? PaymentEntity.Constraints.EurCurrencyCode : PaymentEntity.Constraints.BaseCurrencyCode],
+                Amount = Math.Round(order.TotalAmount / rate, 2, MidpointRounding.AwayFromZero),
+                ExchangeRate = rate
+            });
+
+            #endregion
+
+            #region Status history
+
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Draft, ChangedAtUtc = orderedAt
+            });
+
+            if (isCancelled)
+            {
+                context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+                {
+                    Order = order, Status = OrderStatusType.Cancelled, ChangedAtUtc = confirmedAt, Note = "Kupac je odustao od kupovine."
+                });
+                continue;
+            }
+
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Confirmed, ChangedAtUtc = confirmedAt
+            });
+
+            if (!isCash)
+            {
+                context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+                {
+                    Order = order, Status = OrderStatusType.Paid, ChangedAtUtc = paidAt, Note = "Plaćeno karticom."
+                });
+            }
+
+            if (!isPickup)
+            {
+                context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+                {
+                    Order = order, Status = OrderStatusType.Shipped, ChangedAtUtc = orderedAt.AddDays(1), Note = "Paket je predan kuriru."
+                });
+            }
+
+            context.OrderStatusHistories.Add(new OrderStatusHistoryEntity
+            {
+                Order = order, Status = OrderStatusType.Completed, ChangedAtUtc = completedAt
+            });
+
+            #endregion
+        }
+
+        await context.SaveChangesAsync();
+
+        Console.WriteLine($"✅ Dynamic seed: {daysAgo.Count} demo sales added.");
     }
 
     /// <summary>
