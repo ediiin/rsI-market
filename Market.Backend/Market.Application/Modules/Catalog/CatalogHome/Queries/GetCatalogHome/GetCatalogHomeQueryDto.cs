@@ -4,6 +4,10 @@ public sealed class GetCatalogHomeQueryDto
 {
     public required List<GetCatalogHomeQueryDtoCategory> Categories { get; init; }
     public required List<GetCatalogHomeQueryDtoProduct> NewestProducts { get; init; }
+
+    /// <summary>The most sold products of the last 90 days, at most 8. Empty when nothing was sold.</summary>
+    public required List<GetCatalogHomeQueryDtoProduct> BestSellers { get; init; }
+
     public required List<GetCatalogHomeQueryDtoPromotion> Promotions { get; init; }
     public required GetCatalogHomeQueryDtoStats Stats { get; init; }
 }
