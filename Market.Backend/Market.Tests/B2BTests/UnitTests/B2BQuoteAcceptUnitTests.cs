@@ -261,6 +261,27 @@ public class B2BQuoteAcceptUnitTests
     }
 
     [Fact]
+    public async Task Accept_NotEnoughStockOfTheOption_TheMessageSaysWhichOption()
+    {
+        // Arrange: 8 pieces of the option were offered, then its stock dropped to 5; the product still has 10
+        await AddUsersAndCategoryAsync();
+        var (quoteId, firstProductId) = await CreateOfferedQuoteAsync();
+        await using (var context = NewContext())
+        {
+            var item = await context.B2BQuoteItems.SingleAsync(x => x.ProductId == firstProductId);
+            item.ProductVariant = new ProductVariantEntity { ProductId = firstProductId, Name = "Crna", Sku = "CRNA-1", Price = 100m, StockQuantity = 5 };
+            await context.SaveChangesAsync();
+        }
+
+        // Act
+        var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => AcceptAsync(quoteId));
+
+        // Assert
+        Assert.Equal("b2b.accept.insufficientStock", ex.Code);
+        Assert.Contains("(Crna) (dostupno: 5, ponuđeno: 8)", ex.Message);
+    }
+
+    [Fact]
     public async Task AcceptAndDecline_OnlyOwnOfferedRequest_AndOnlyOnce()
     {
         // Arrange

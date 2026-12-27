@@ -62,8 +62,11 @@ public sealed class AddCartItemCommandHandler(IAppDbContext ctx, IAppCurrentUser
         // The cart does not reserve stock; the order checks it again.
         int availableStock = variant is null ? product.StockQuantity : variant.StockQuantity;
         if (newQuantity > availableStock)
+        {
+            string productName = variant is null ? product.Name : $"{product.Name} ({variant.Name})";
             throw new MarketBusinessRuleException("cart.product.insufficientStock",
-                $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {availableStock}, traženo ukupno: {newQuantity}).");
+                $"Nema dovoljno zaliha za proizvod {productName} (dostupno: {availableStock}, traženo ukupno: {newQuantity}).");
+        }
 
         if (item is null)
         {

@@ -184,15 +184,18 @@ public class CartUnitTests
         var bigId = await AddVariantAsync(productId, 150m, stock: 5);
 
         // Act
-        await AddItemAsync(productId, 3, smallId);
+        var smallItemId = await AddItemAsync(productId, 3, smallId);
         await AddItemAsync(productId, 1, bigId);
         var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => AddItemAsync(productId, 1, smallId));
+        var update = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => UpdateItemAsync(smallItemId, 5, saved: false));
 
         // Assert: 3 × 120 + 150
         var cart = await GetCartAsync();
         Assert.Equal([120m, 150m], cart.Items.Select(x => x.UnitPrice));
         Assert.Equal(510m, cart.TotalAmount);
         Assert.Equal("cart.product.insufficientStock", ex.Code);
+        Assert.Contains("(Opcija 120) (dostupno: 3, traženo ukupno: 4)", ex.Message); // which option is missing
+        Assert.Contains("(Opcija 120) (dostupno: 3, traženo: 5)", update.Message);
     }
 
     [Fact]

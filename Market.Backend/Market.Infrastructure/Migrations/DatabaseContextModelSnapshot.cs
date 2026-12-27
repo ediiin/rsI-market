@@ -1581,10 +1581,12 @@ namespace Market.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("ModifiedAtUtc")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Note")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime>("OrderedAtUtc")
                         .HasColumnType("datetime2");

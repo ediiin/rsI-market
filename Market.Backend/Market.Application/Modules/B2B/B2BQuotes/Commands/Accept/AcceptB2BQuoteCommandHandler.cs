@@ -81,9 +81,10 @@ public sealed class AcceptB2BQuoteCommandHandler(
             .Select(p => new { p.Id, p.Name, p.StockQuantity })
             .ToDictionaryAsync(p => p.Id, ct);
 
-        var variantStock = await ctx.ProductVariants
+        var variants = await ctx.ProductVariants
             .Where(v => productIds.Contains(v.ProductId))
-            .ToDictionaryAsync(v => v.Id, v => v.StockQuantity, ct);
+            .Select(v => new { v.Id, v.Name, v.StockQuantity })
+            .ToDictionaryAsync(v => v.Id, ct);
 
         foreach (var item in offeredItems)
         {
@@ -91,10 +92,14 @@ public sealed class AcceptB2BQuoteCommandHandler(
             int quantity = item.OfferedQuantity!.Value;
 
             // Stock is only checked here, the same as for a normal order. It is taken when the order is confirmed.
-            int availableStock = item.ProductVariantId is null ? product.StockQuantity : variantStock[item.ProductVariantId.Value];
+            var variant = item.ProductVariantId is null ? null : variants[item.ProductVariantId.Value];
+            int availableStock = variant is null ? product.StockQuantity : variant.StockQuantity;
             if (quantity > availableStock)
+            {
+                string productName = variant is null ? product.Name : $"{product.Name} ({variant.Name})";
                 throw new MarketBusinessRuleException("b2b.accept.insufficientStock",
-                    $"Nema dovoljno zaliha za proizvod {product.Name} (dostupno: {availableStock}, ponuđeno: {quantity}).");
+                    $"Nema dovoljno zaliha za proizvod {productName} (dostupno: {availableStock}, ponuđeno: {quantity}).");
+            }
 
             // The agreed price and discount from the offer; the catalog is not read again.
             decimal subtotal = RoundMoney(item.UnitPrice * quantity);

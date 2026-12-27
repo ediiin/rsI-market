@@ -11,4 +11,7 @@ public sealed class ListOrdersQuery : BasePagedQuery<ListOrdersQueryDto>
     /// Only orders in this status, e.g. <c>?status=2</c> for <see cref="OrderStatusType.Confirmed"/>. (optional)
     /// </summary>
     public OrderStatusType? Status { get; init; }
+
+    /// <summary>Only cancelled orders whose card payment was not sent back yet. Default: false.</summary>
+    public bool OnlyWaitingForRefund { get; init; }
 }

@@ -1,6 +1,7 @@
 ﻿using Market.Application.Common;
 using Market.Application.Modules.Catalog.ProductCategories.Queries.List;
 using Market.Application.Modules.Catalog.StockMovements.Queries.List;
+using Market.Application.Modules.Dashboard.Queries.GetWaiting;
 using Market.Application.Modules.Sales.Orders.Commands.StartPayment;
 using Market.Application.Modules.Sales.Orders.Queries.GetById;
 using Market.Application.Modules.Sales.Orders.Queries.List;
@@ -365,7 +366,10 @@ public class OrderIntegrationTests
         await admin.PutAsJsonAsync($"/Orders/{orderId}/change-status", new { NewStatus = OrderStatusType.Cancelled });
         var byEmployee = await employee.PostAsync($"/Orders/{orderId}/payment/refund", null);
         var byCustomer = await customer.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var waiting = await employee.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders?onlyWaitingForRefund=true");
+        var dashboard = await admin.GetFromJsonAsync<GetWaitingDashboardQueryDto>("/Dashboard/waiting");
         var refunded = await admin.PostAsync($"/Orders/{orderId}/payment/refund", null);
+        var waitingAfter = await employee.GetFromJsonAsync<PageResult<ListOrdersQueryDto>>("/Orders?onlyWaitingForRefund=true");
         var again = await admin.PostAsync($"/Orders/{orderId}/payment/refund", null);
         var order = await customer.GetFromJsonAsync<GetOrderByIdQueryDto>($"/Orders/{orderId}");
 
@@ -377,6 +381,9 @@ public class OrderIntegrationTests
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.Equal(PaymentStatusType.Refunded, order!.Payment!.Status);
         Assert.NotNull(order.Payment.RefundedAtUtc);
+        Assert.Contains(waiting!.Items, x => x.Id == orderId);
+        Assert.Equal(dashboard!.RefundsToMake, waiting.TotalItems); // the number on the dashboard matches the list
+        Assert.DoesNotContain(waitingAfter!.Items, x => x.Id == orderId);
         Assert.Equal(OrderStatusType.Cancelled, order.Status);
     }
 

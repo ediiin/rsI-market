@@ -14,6 +14,10 @@ public class OrderConfiguration : IEntityTypeConfiguration<OrderEntity>
             .Property(x => x.ReferenceNumber)
             .HasMaxLength(OrderEntity.Constraints.ReferenceMaxLength);
 
+        builder
+            .Property(x => x.Note)
+            .HasMaxLength(OrderEntity.Constraints.NoteMaxLength);
+
         // Concurrency token: two users cannot change the status of the same order at the same time (409).
         builder
             .Property(x => x.Status)

@@ -158,6 +158,7 @@ public class OrderStockUnitTests
 
         // Assert
         Assert.Equal("order.product.insufficientStock", ex.Code);
+        Assert.Contains($"{notEnough.Name} (dostupno: 1, traženo: 2)", ex.Message); // no option, so only the product
         Assert.Equal(10, await GetStockAsync(enough.Id));
         Assert.Empty(await GetMovementsAsync());
         await using var context = NewContext();
@@ -178,6 +179,45 @@ public class OrderStockUnitTests
 
         // Assert
         Assert.Equal("order.product.insufficientStock", ex.Code);
+        Assert.Contains($"{product.Name} (Opcija 1) (dostupno: 1, traženo: 2)", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("product", "order.product.disabled")]
+    [InlineData("category", "order.product.categoryDisabled")]
+    [InlineData("option", "order.variant.disabled")]
+    public async Task DisabledAfterTheOrder_CannotBeConfirmed_ButAConfirmedOrderCanBeFinished(string disabled, string expectedCode)
+    {
+        // Arrange: the first order is confirmed before the shop disables the product, the second one is still a draft
+        var product = await AddProductAsync(stock: 10, 4);
+        int variantId;
+        await using (var readContext = NewContext())
+        {
+            variantId = (await readContext.ProductVariants.SingleAsync()).Id;
+        }
+        var confirmedId = await AddOrderAsync(OrderStatusType.Draft, (product.Id, variantId, 1m));
+        var draftId = await AddOrderAsync(OrderStatusType.Draft, (product.Id, variantId, 1m));
+        await ChangeStatusAsync(confirmedId, OrderStatusType.Confirmed);
+
+        await using var context = NewContext();
+        var variant = await context.ProductVariants.Include(x => x.Product.Category).SingleAsync();
+        if (disabled == "product")
+            variant.Product.IsEnabled = false;
+        else if (disabled == "category")
+            variant.Product.Category!.IsEnabled = false;
+        else
+            variant.IsEnabled = false;
+        await context.SaveChangesAsync();
+
+        // Act
+        var ex = await Assert.ThrowsAsync<MarketBusinessRuleException>(() => ChangeStatusAsync(draftId, OrderStatusType.Confirmed));
+        await ChangeStatusAsync(confirmedId, OrderStatusType.Completed);
+        await ChangeStatusAsync(draftId, OrderStatusType.Cancelled);
+
+        // Assert: only the first order took a piece
+        Assert.Equal(expectedCode, ex.Code);
+        Assert.Contains(product.Name, ex.Message);
+        Assert.Equal(9, await GetStockAsync(product.Id));
     }
 
     [Fact]
