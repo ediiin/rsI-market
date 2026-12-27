@@ -59,6 +59,7 @@ Ako HTTPS certifikat ne radi, pokrenite backend s profilom `http` i u `src/envir
 | `manager@market.local` | `Manager123!` | menadžer |
 | `employee@market.local` | `Employee123!` | uposlenik |
 | `nina.bijedic@email.com`, `iris.memic@email.com`, `azra.smajic@email.com` | `Customer123!` | kupci, vlasnici demo narudžbi |
+| `haris@market.local`, `lejla@market.local`, `tarik@market.local`, `amina@market.local`, `marko@market.local` | `Customer123!` | kupci, vlasnici demo prodaje za dashboard (`DEMO-0001`...) |
 | `string` | `string` | za Swagger |
 | `test` | `test123` | za testove |
 
