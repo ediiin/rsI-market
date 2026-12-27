@@ -30,6 +30,7 @@ public class CatalogIntegrationTests
         Assert.NotNull(home);
         Assert.Equal(3, home.Categories.Count);
         Assert.Equal(5, home.NewestProducts.Count);
+        Assert.Equal(8, home.BestSellers.Count); // the seeder has enough sales from the last 90 days
         Assert.NotEmpty(home.Promotions);
         Assert.Equal(home.Promotions.OrderBy(p => p.SortOrder).Select(p => p.Id), home.Promotions.Select(p => p.Id));
         Assert.True(home.Stats.TotalProducts >= home.NewestProducts.Count);

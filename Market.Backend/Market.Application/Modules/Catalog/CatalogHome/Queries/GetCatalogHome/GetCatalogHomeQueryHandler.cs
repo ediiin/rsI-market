@@ -1,3 +1,5 @@
+using Market.Domain.Entities.Sales;
+
 namespace Market.Application.Modules.Catalog.CatalogHome.Queries.GetCatalogHome;
 
 /// <summary>
@@ -7,6 +9,12 @@ namespace Market.Application.Modules.Catalog.CatalogHome.Queries.GetCatalogHome;
 public sealed class GetCatalogHomeQueryHandler(IAppDbContext ctx, TimeProvider timeProvider)
     : IRequestHandler<GetCatalogHomeQuery, GetCatalogHomeQueryDto>
 {
+    /// <summary>Number of products in the list of best sellers.</summary>
+    private const int BestSellersCount = 8;
+
+    /// <summary>Only the sales of the last 90 days count, so the list shows what is popular now.</summary>
+    private const int BestSellersDays = 90;
+
     public async Task<GetCatalogHomeQueryDto> Handle(GetCatalogHomeQuery request, CancellationToken ct)
     {
         var categoryLimit = Math.Clamp(request.CategoryLimit, 1, GetCatalogHomeQuery.MaxCategoryLimit);
@@ -57,6 +65,42 @@ public sealed class GetCatalogHomeQueryHandler(IAppDbContext ctx, TimeProvider t
             })
             .ToListAsync(ct);
 
+        // The same sales as on the dashboard (paid and not cancelled), but without B2B orders:
+        // one company that buys 50 pieces does not mean that a product is popular.
+        var bestSellersFromUtc = nowUtc.AddDays(-BestSellersDays);
+
+        var soldItems = ctx.OrderItems
+            .AsNoTracking()
+            .Where(i => i.Order!.PaidAtUtc >= bestSellersFromUtc
+                && i.Order.Status != OrderStatusType.Cancelled
+                && i.Order.B2BQuoteId == null);
+
+        // Used products are single pieces, so they cannot be best sellers.
+        var bestSellers = await visibleProducts
+            .Where(p => p.Condition == ProductCondition.New && soldItems.Any(i => i.ProductId == p.Id))
+            .OrderByDescending(p => soldItems.Where(i => i.ProductId == p.Id).Sum(i => i.Quantity))
+            .ThenByDescending(p => p.Id)
+            .Take(BestSellersCount)
+            .Select(p => new GetCatalogHomeQueryDtoProduct
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Description = p.Description,
+                Price = p.Price,
+                // The same discount as for the newest products.
+                DiscountPercent = ctx.Discounts
+                    .Where(d => d.IsActive && d.StartsAtUtc <= nowUtc && (d.EndsAtUtc == null || d.EndsAtUtc > nowUtc)
+                        && ((d.ProductId == null && d.CategoryId == null)
+                            || d.ProductId == p.Id
+                            || (d.CategoryId != null
+                                && (d.CategoryId == p.CategoryId || d.CategoryId == p.Category!.ParentCategoryId))))
+                    .Max(d => (int?)d.Percent) / 100m,
+                CategoryId = p.CategoryId,
+                CategoryName = p.Category!.Name,
+                ImageUrl = p.ImageUrl
+            })
+            .ToListAsync(ct);
+
         // Active promotions inside their date window (null = no limit on that side).
         var promotions = await ctx.Promotions
             .AsNoTracking()
@@ -79,6 +123,7 @@ public sealed class GetCatalogHomeQueryHandler(IAppDbContext ctx, TimeProvider t
         {
             Categories = categories,
             NewestProducts = newestProducts,
+            BestSellers = bestSellers,
             Promotions = promotions,
             Stats = new GetCatalogHomeQueryDtoStats
             {
