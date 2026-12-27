@@ -42,6 +42,10 @@ public sealed class GetB2BQuoteByIdQueryHandler(IAppDbContext ctx, IAppCurrentUs
                         VariantName = i.ProductVariant == null ? null : i.ProductVariant.Name,
                         RequestedQuantity = i.RequestedQuantity,
                         OfferedQuantity = i.OfferedQuantity,
+                        // The same stock that is checked when the offer is made. It is not reserved for this request.
+                        AvailableStock = !currentUser.IsAdmin && !currentUser.IsEmployee
+                            ? null
+                            : (int?)(i.ProductVariant == null ? i.Product.StockQuantity : i.ProductVariant.StockQuantity),
                         UnitPrice = i.UnitPrice,
                         DiscountPercent = i.DiscountPercent
                     }).ToList(),

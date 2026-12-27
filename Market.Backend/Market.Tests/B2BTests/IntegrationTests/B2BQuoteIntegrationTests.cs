@@ -77,6 +77,7 @@ public class B2BQuoteIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(B2BQuoteStatus.Submitted, created!.Status);
         Assert.Equal(created.TotalAmount, created.Items.Sum(x => x.Total));
+        Assert.Null(Assert.Single(created.Items).AvailableStock); // the stock is only for the staff
         Assert.Equal(id, Assert.Single(customerList!.Items).Id);
         Assert.Equal(id, Assert.Single(employeeSearch!.Items).Id);
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode); // B2B-0001 from the seeder belongs to Nina
@@ -85,6 +86,7 @@ public class B2BQuoteIntegrationTests
         Assert.Equal(HttpStatusCode.Conflict, cancelAgain.StatusCode);
         Assert.Equal(B2BQuoteStatus.Cancelled, cancelled!.Status);
         Assert.NotNull(cancelled.StatusHistory[^1].ChangedByName); // the staff sees who changed it
+        Assert.NotNull(Assert.Single(cancelled.Items).AvailableStock); // and the stock
     }
 
     [Fact]
