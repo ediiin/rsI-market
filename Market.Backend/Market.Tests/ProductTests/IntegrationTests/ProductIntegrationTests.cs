@@ -297,4 +297,25 @@ public class ProductIntegrationTests
         Assert.Equal(4, item.ConditionGrade);
         Assert.Empty(onlyNew!.Items);
     }
+
+    [Fact]
+    public async Task Get_Products_FilterByPrice_ReturnsWhatTheCustomerPays()
+    {
+        // Arrange
+        var visitor = _factory.CreateClient();
+
+        // Act
+        var all = await visitor.GetFromJsonAsync<PageResult<ListProductsQueryDto>>("/Products?paging.pageSize=100");
+        var filtered = await visitor.GetFromJsonAsync<PageResult<ListProductsQueryDto>>("/Products?minPrice=150.50&maxPrice=1000&paging.pageSize=100");
+        var wrongRange = await visitor.GetAsync("/Products?minPrice=500&maxPrice=100");
+
+        // Assert
+        var expected = all!.Items.Where(x => x.FinalPrice >= 150.50m && x.FinalPrice <= 1000m).Select(x => x.Id).ToList();
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, filtered!.Items.Select(x => x.Id));
+
+        Assert.Equal(HttpStatusCode.BadRequest, wrongRange.StatusCode);
+        var error = await wrongRange.Content.ReadFromJsonAsync<ErrorDto>();
+        Assert.Equal("minPrice", Assert.Single(error!.Errors!).Field, ignoreCase: true);
+    }
 }

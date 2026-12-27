@@ -107,6 +107,20 @@ public sealed class ListProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser 
                 IsFavorite = x.FavoritedByUsers.Any(f => f.UserId == userId)
             });
 
+        // The price the customer pays, with the discount from above. The same calculation as FinalPrice in the DTO,
+        // which exists only in C#, so the database cannot filter by it. SQL Server also rounds 0.005 up.
+        if (request.MinPrice is not null)
+        {
+            projectedQuery = projectedQuery
+                .Where(x => x.Price - Math.Round(x.Price * (x.DiscountPercent ?? 0m), 2) >= request.MinPrice);
+        }
+
+        if (request.MaxPrice is not null)
+        {
+            projectedQuery = projectedQuery
+                .Where(x => x.Price - Math.Round(x.Price * (x.DiscountPercent ?? 0m), 2) <= request.MaxPrice);
+        }
+
         return await PageResult<ListProductsQueryDto>.FromQueryableAsync(projectedQuery, request.Paging, ct);
     }
 }
