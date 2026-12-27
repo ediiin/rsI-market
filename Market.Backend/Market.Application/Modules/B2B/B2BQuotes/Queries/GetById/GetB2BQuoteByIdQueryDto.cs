@@ -42,6 +42,12 @@ public sealed class GetB2BQuoteByIdQueryDtoItem
 
     /// <summary>Null until an offer is made.</summary>
     public required int? OfferedQuantity { get; init; }
+
+    /// <summary>
+    /// Current stock of the product, or of the option if one was chosen; the offer cannot be bigger than this.
+    /// Only for the staff (admin or employee), always null for the customer.
+    /// </summary>
+    public required int? AvailableStock { get; init; }
     public required decimal UnitPrice { get; init; }
 
     /// <summary>As a fraction: 0.10 = 10 %. Null = no discount.</summary>

@@ -108,10 +108,10 @@ public class B2BQuoteReviewUnitTests
             .Handle(new RejectB2BQuoteCommand { Id = quoteId, Reason = " Nemamo dobavljača " }, CancellationToken.None);
     }
 
-    private async Task<GetB2BQuoteByIdQueryDto> GetAsync(int id)
+    private async Task<GetB2BQuoteByIdQueryDto> GetAsync(int id, FakeUser? user = null)
     {
         await using var context = NewContext();
-        return await new GetB2BQuoteByIdQueryHandler(context, new FakeUser(_employeeId, isEmployee: true))
+        return await new GetB2BQuoteByIdQueryHandler(context, user ?? new FakeUser(_employeeId, isEmployee: true))
             .Handle(new GetB2BQuoteByIdQuery { Id = id }, CancellationToken.None);
     }
 
@@ -207,6 +207,46 @@ public class B2BQuoteReviewUnitTests
         // Assert
         Assert.Equal("b2b.offer.notEnoughStock", ex.Code);
         Assert.Equal(3, (await GetAsync(quoteId)).Items[0].OfferedQuantity);
+    }
+
+    [Fact]
+    public async Task Details_ShowTheCurrentStock_OnlyToTheStaff()
+    {
+        // Arrange: a product with 10 pieces, and a product with 10 pieces of which the chosen option has 3
+        await AddUsersAndCategoryAsync();
+        var mouseId = await AddProductAsync(100m);
+        var keyboardId = await AddProductAsync(100m);
+        int variantId;
+        await using (var context = NewContext())
+        {
+            var variant = new ProductVariantEntity { ProductId = keyboardId, Name = "Crna", Sku = "CRNA-1", Price = 100m, StockQuantity = 3 };
+            context.ProductVariants.Add(variant);
+            await context.SaveChangesAsync();
+            variantId = variant.Id;
+        }
+        var quoteId = await CreateQuoteAsync(_customerId, (mouseId, null, 50), (keyboardId, variantId, 50));
+
+        // Act
+        var before = await GetAsync(quoteId);
+        await using (var context = NewContext())
+        {
+            // Somebody else bought 6 pieces while the request was waiting.
+            (await context.Products.FirstAsync(x => x.Id == mouseId)).StockQuantity = 4;
+            await context.SaveChangesAsync();
+        }
+        var after = await GetAsync(quoteId);
+        var forCustomer = await GetAsync(quoteId, new FakeUser(_customerId));
+
+        // Assert
+        Assert.Equal([10, 3], before.Items.Select(x => x.AvailableStock));
+        Assert.Equal([4, 3], after.Items.Select(x => x.AvailableStock));
+        Assert.All(forCustomer.Items, x => Assert.Null(x.AvailableStock));
+
+        // The offer accepts exactly this quantity, one piece more is too much.
+        var tooMuch = await Assert.ThrowsAsync<MarketBusinessRuleException>(
+            () => OfferAsync(NewOffer(quoteId, (after.Items[0].Id, 5, 0.10m), (after.Items[1].Id, 3, 0.10m))));
+        await OfferAsync(NewOffer(quoteId, (after.Items[0].Id, 4, 0.10m), (after.Items[1].Id, 3, 0.10m)));
+        Assert.Equal("b2b.offer.notEnoughStock", tooMuch.Code);
     }
 
     [Fact]
