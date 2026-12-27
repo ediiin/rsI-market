@@ -3,6 +3,8 @@ using Market.Application.Modules.Catalog.Products.Queries.List;
 using Market.Application.Modules.Dashboard.Queries.GetPerformance;
 using Market.Application.Modules.Dashboard.Queries.GetSales;
 using Market.Application.Modules.Dashboard.Queries.GetWaiting;
+using Market.Application.Modules.Dashboard.Queries.ListSalesByCustomer;
+using Market.Application.Modules.Dashboard.Queries.ListSalesByProduct;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -51,7 +53,9 @@ public class DashboardIntegrationTests
     [Theory]
     [InlineData("/Dashboard/waiting")]
     [InlineData("/Dashboard/performance")]
-    public async Task Get_WaitingAndPerformance_OnlyForTheAdmin(string url)
+    [InlineData("/Dashboard/sales-by-product")]
+    [InlineData("/Dashboard/sales-by-customer")]
+    public async Task Get_OtherParts_OnlyForTheAdmin(string url)
     {
         // Arrange
         var visitor = _factory.CreateClient();
@@ -68,6 +72,27 @@ public class DashboardIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized, byVisitor.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, byEmployee.StatusCode);
         Assert.Equal(HttpStatusCode.OK, byAdmin.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_Reports_HaveTheSameRevenueAsTheDashboard()
+    {
+        // Arrange
+        var admin = await _factory.GetAuthenticatedClientAsync();
+
+        // Act
+        var sales = await admin.GetFromJsonAsync<GetSalesDashboardQueryDto>("/Dashboard/sales");
+        var products = await admin.GetFromJsonAsync<PageResult<ListSalesByProductQueryDto>>("/Dashboard/sales-by-product?paging.pageSize=100&sortBy=Quantity");
+        var customers = await admin.GetFromJsonAsync<PageResult<ListSalesByCustomerQueryDto>>("/Dashboard/sales-by-customer?paging.pageSize=100");
+        var longSearch = await admin.GetAsync($"/Dashboard/sales-by-product?search={new string('a', 201)}");
+        var unknownColumn = await admin.GetAsync("/Dashboard/sales-by-customer?sortBy=9");
+
+        // Assert
+        Assert.True(sales!.Revenue.Current > 0);
+        Assert.Equal(sales.Revenue.Current, products!.Items.Sum(x => x.Revenue));
+        Assert.Equal(sales.Revenue.Current, customers!.Items.Sum(x => x.Revenue));
+        Assert.Equal(HttpStatusCode.BadRequest, longSearch.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, unknownColumn.StatusCode);
     }
 
     [Fact]

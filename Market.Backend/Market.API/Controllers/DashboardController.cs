@@ -1,6 +1,8 @@
 ﻿using Market.Application.Modules.Dashboard.Queries.GetPerformance;
 using Market.Application.Modules.Dashboard.Queries.GetSales;
 using Market.Application.Modules.Dashboard.Queries.GetWaiting;
+using Market.Application.Modules.Dashboard.Queries.ListSalesByCustomer;
+using Market.Application.Modules.Dashboard.Queries.ListSalesByProduct;
 using Market.Shared.Constants;
 
 namespace Market.API.Controllers;
@@ -18,6 +20,26 @@ public class DashboardController(ISender sender) : ControllerBase
     /// </summary>
     [HttpGet("sales")]
     public async Task<GetSalesDashboardQueryDto> GetSales([FromQuery] GetSalesDashboardQuery query, CancellationToken ct)
+    {
+        var result = await sender.Send(query, ct);
+        return result;
+    }
+
+    /// <summary>
+    /// Report of the products sold in the chosen period, with quantity and revenue.
+    /// </summary>
+    [HttpGet("sales-by-product")]
+    public async Task<PageResult<ListSalesByProductQueryDto>> ListSalesByProduct([FromQuery] ListSalesByProductQuery query, CancellationToken ct)
+    {
+        var result = await sender.Send(query, ct);
+        return result;
+    }
+
+    /// <summary>
+    /// Report of the customers who bought something in the chosen period, with the number of purchases and revenue.
+    /// </summary>
+    [HttpGet("sales-by-customer")]
+    public async Task<PageResult<ListSalesByCustomerQueryDto>> ListSalesByCustomer([FromQuery] ListSalesByCustomerQuery query, CancellationToken ct)
     {
         var result = await sender.Send(query, ct);
         return result;
